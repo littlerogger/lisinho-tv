@@ -110,18 +110,41 @@ E ainda: 📰 **notícias do g1** passando na parte de baixo da tela.
 
 ## 🚀 Instalar
 
-<details>
+<details open>
 <summary><b>🔥 Fire TV</b></summary>
 
-1. Na TV: **Configurações → Minha Fire TV → Opções do desenvolvedor → Depuração ADB** ligada.
-2. No PC, com o [ADB](https://developer.android.com/tools/releases/platform-tools):
+> ℹ️ O Fire TV **não deixa trocar a tela inicial**. O Lisinho Fire contorna isso com um serviço de acessibilidade (**"Lisinho Fire - tela inicial"**): quando a tela da Amazon aparece, ele abre o Lisinho no lugar. Esse serviço precisa ser **ligado uma vez**. Sem ele, o app funciona, mas o botão Home continua indo para a tela da Amazon.
+
+**Antes de tudo, na TV:** ligue as opções de desenvolvedor. Vá em **Configurações → Minha Fire TV → Sobre** e clique **7 vezes** no nome do aparelho. Depois, em **Configurações → Minha Fire TV → Opções do desenvolvedor**, ligue a **Depuração ADB** e **Apps de fontes desconhecidas**.
+
+#### Jeito 1: pelo PC, com um comando (recomendado)
+
+Com o [ADB](https://developer.android.com/tools/releases/platform-tools) no PC, rode na pasta do projeto:
 
 ```powershell
-adb connect 192.168.x.x:5555
-adb install -r LisinhoFire.apk
+.\firetv\instalar.ps1 -Ip 192.168.x.x            # instala e já liga como tela inicial
+.\firetv\instalar.ps1 -Ip 192.168.x.x -Limpar    # e ainda desativa propaganda e rastreamento da Amazon
 ```
 
-3. Para tirar os apps da Amazon do caminho, veja os scripts em [`firetv/debloat/`](firetv/debloat).
+O script baixa a última versão (ou usa o APK que você compilou), instala, **liga o serviço da tela inicial** e abre o launcher. Na primeira vez, aceite o pedido de depuração que aparece na TV. O IP da TV fica em **Configurações → Minha Fire TV → Sobre → Rede**.
+
+#### Jeito 2: só pela TV, sem PC
+
+1. Instale o app **Downloader** pela loja da Amazon e baixe o `LisinhoFire.apk` da aba [Releases](../../releases/latest).
+2. Abra o **Lisinho Fire**. Ele mostra uma tela explicando o próximo passo; aperte **Abrir acessibilidade**.
+3. Escolha **Lisinho Fire - tela inicial** e ligue.
+
+> Se o serviço não aparecer na lista de acessibilidade (acontece em algumas versões do Fire OS), use o Jeito 1 ou rode estes dois comandos ADB:
+> ```
+> adb shell settings put secure enabled_accessibility_services com.lisinho.fire/com.lisinho.fire.HomeGuard
+> adb shell settings put secure accessibility_enabled 1
+> ```
+
+Enquanto o serviço estiver desligado, o launcher mostra o botão **Ativar como tela inicial** em **Opções**, no fim da tela. Para ver a tela original da Amazon, use o botão **Tela da Amazon** (fica liberada por 5 minutos).
+
+#### Limpeza da Amazon (opcional)
+
+Em [`firetv/debloat/`](firetv/debloat): `aplicar.ps1` desativa os apps de propaganda, rastreamento e tutoriais da [lista](firetv/debloat/debloat-lista.txt), e `restaurar.ps1` reativa tudo. Nada é apagado.
 
 </details>
 
@@ -179,6 +202,7 @@ lisinho-tv/
 │   ├── res/            # Recursos
 │   └── build.ps1       # Compila o APK
 ├── firetv/
+│   ├── instalar.ps1    # Instala e liga como tela inicial (1 comando)
 │   ├── launcher/       # Launcher Lisinho Fire (Android)
 │   └── debloat/        # Scripts p/ desativar apps da Amazon
 ├── webos/              # Launcher LG (webOS)

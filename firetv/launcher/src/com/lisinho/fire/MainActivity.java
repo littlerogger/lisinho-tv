@@ -107,7 +107,7 @@ public class MainActivity extends Activity {
     ImageView backdrop;
     ScrollView scroll;
     LinearLayout content, weatherBox, weatherDays, newsBar;
-    TextView clock, date, wIcon, wTemp, wCity, wInfo, ram, freeBtn;
+    TextView clock, date, wIcon, wTemp, wCity, wInfo, ram, freeBtn, guardBtn;
     TextView heroTag, heroTitle, heroMeta, heroOverview, heroWhere, newsText;
     Row favRow, trendRow, cinemaRow, footRow, nbaRow;
     List<Data.Match> nba = new ArrayList<>();
@@ -147,6 +147,9 @@ public class MainActivity extends Activity {
         ui.postDelayed(rotateNews, 8_000);
         if (appsDirty) reloadApps(); else renderApps();
         refresh(false);
+        updateGuardPill();
+        ui.removeCallbacks(askGuard);
+        ui.postDelayed(askGuard, 2500);
     }
 
     @Override protected void onPause() {
@@ -154,6 +157,7 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(tick);
         ui.removeCallbacks(rotateHero);
         ui.removeCallbacks(rotateNews);
+        ui.removeCallbacks(askGuard);
     }
 
     @Override protected void onDestroy() {
@@ -419,6 +423,8 @@ public class MainActivity extends Activity {
         pills.setOrientation(LinearLayout.HORIZONTAL);
         pills.setGravity(Gravity.CENTER_VERTICAL);
         pills.setPadding(0, px(4), 0, px(10));
+        guardBtn = pill("Ativar como tela inicial", v -> showGuardHelp());
+        pills.addView(guardBtn);
         freeBtn = pill("Liberar memória", v -> freeMemory());
         pills.addView(freeBtn);
         pills.addView(pill("Tela da Amazon", v -> {
@@ -1471,6 +1477,87 @@ public class MainActivity extends Activity {
     }
 
     // ================================================================ ajustes
+
+    // ================================================================ tela inicial (HomeGuard)
+
+    static final String GUARD = "com.lisinho.fire/com.lisinho.fire.HomeGuard";
+    boolean guardAsked;          // já perguntou nesta execução
+    AlertDialog guardDlg;
+
+    /** O serviço de acessibilidade que troca a tela da Amazon pelo Lisinho está ligado? */
+    boolean guardOn() {
+        try {
+            if (Settings.Secure.getInt(getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 0) != 1) return false;
+            String s = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (s == null) return false;
+            for (String part : s.split(":")) {
+                ComponentName c = ComponentName.unflattenFromString(part.trim());
+                if (c != null && c.getPackageName().equals(getPackageName())
+                        && c.getClassName().equals(HomeGuard.class.getName())) return true;
+            }
+        } catch (Exception ignored) { }
+        return false;
+    }
+
+    void updateGuardPill() {
+        if (guardBtn != null) guardBtn.setVisibility(guardOn() ? View.GONE : View.VISIBLE);
+    }
+
+    /** Na primeira vez (e a cada abertura, até a pessoa dizer "não mostrar mais"), explica como ativar. */
+    final Runnable askGuard = () -> {
+        if (guardAsked || guardOn() || prefs.getBoolean("guard_never", false) || isFinishing()) return;
+        if (detailOpen()) return;
+        guardAsked = true;
+        showGuardHelp();
+    };
+
+    void showGuardHelp() {
+        if (guardDlg != null && guardDlg.isShowing()) return;
+        if (guardOn()) {
+            Toast.makeText(this, "Já está ativo: o botão Home abre o Lisinho Fire.", Toast.LENGTH_LONG).show();
+            updateGuardPill();
+            return;
+        }
+        TextView msg = text(15, TEXT, false);
+        msg.setLineSpacing(px(4), 1f);
+        msg.setPadding(px(28), px(14), px(28), px(6));
+        msg.setText("O Fire TV não deixa trocar a tela inicial direto. Para o botão Home abrir o Lisinho Fire, "
+                + "ligue o serviço \"Lisinho Fire - tela inicial\" na acessibilidade (é só uma vez):\n\n"
+                + "1.  Aperte \"Abrir acessibilidade\" abaixo\n"
+                + "2.  Escolha \"Lisinho Fire - tela inicial\"\n"
+                + "3.  Ligue e confirme\n\n"
+                + "Se ele não aparecer na lista, ative pelo computador com o script instalar.ps1 do projeto "
+                + "(github.com/littlerogger/lisinho-tv) ou com o comando ADB:\n"
+                + "adb shell settings put secure enabled_accessibility_services " + GUARD + "\n"
+                + "adb shell settings put secure accessibility_enabled 1");
+        ScrollView sv = new ScrollView(this);
+        sv.addView(msg);
+        guardDlg = new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Usar como tela inicial")
+                .setView(sv)
+                .setPositiveButton("Abrir acessibilidade", (d, w) -> openAccessibility())
+                .setNegativeButton("Agora não", null)
+                .setNeutralButton("Não mostrar mais", (d, w) -> {
+                    prefs.edit().putBoolean("guard_never", true).apply();
+                    Toast.makeText(this, "Dá para ativar depois em Opções, no fim da tela.", Toast.LENGTH_LONG).show();
+                })
+                .show();
+    }
+
+    void openAccessibility() {
+        Intent[] tries = {
+                new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                new Intent(Settings.ACTION_SETTINGS)
+        };
+        for (Intent i : tries) {
+            try {
+                startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return;
+            } catch (Exception ignored) { }
+        }
+        Toast.makeText(this, "Não deu para abrir as configurações. Use o script instalar.ps1 no PC.",
+                Toast.LENGTH_LONG).show();
+    }
 
     void showSettings() {
         LinearLayout box = new LinearLayout(this);

@@ -12,7 +12,7 @@ Clima, filmes e séries em alta, futebol, NBA, notícias e os seus apps, tudo nu
 ![webOS](https://img.shields.io/badge/LG-webOS-A50034?style=for-the-badge&logo=lg&logoColor=white)
 ![Sem Gradle](https://img.shields.io/badge/build-sem_Gradle-5cc8ff?style=for-the-badge)
 
-[🌐 **Página do projeto**](https://littlerogger.github.io/lisinho-tv/) &nbsp;·&nbsp;
+[🌐 **Página do projeto**](https://lisinho.vercel.app/) &nbsp;·&nbsp;
 [📥 **Baixar**](../../releases) &nbsp;·&nbsp;
 [🔨 **Compilar**](#-como-compilar)
 

@@ -7,3 +7,10 @@ build/
 # Chave de assinatura — NUNCA enviar
 *.keystore
 *.jks
+
+# Caminhos locais deste PC
+config.local.ps1
+
+# Lista pessoal de apps da TV LG e icones (gerados na TV)
+webos/app/apps-data.js
+webos/app/icons/

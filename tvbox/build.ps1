@@ -1,11 +1,15 @@
 ﻿# Compila o Lisinho Launcher sem Gradle (javac + d8 + aapt2 + apksigner)
 $ErrorActionPreference = "Stop"
 $here  = $PSScriptRoot
-$sdk   = "C:\Users\Rogger\Clone moises\.tools\android-sdk"
+$cfg = Join-Path $PSScriptRoot "..\config.local.ps1"
+if (Test-Path $cfg) { . $cfg }          # caminhos locais (não vai para o Git)
+if (-not $env:ANDROID_HOME) { throw "Defina ANDROID_HOME (pasta do Android SDK) ou crie config.local.ps1 a partir de config.example.ps1" }
+if (-not $env:JAVA_HOME)    { throw "Defina JAVA_HOME (pasta do JDK 21) ou crie config.local.ps1 a partir de config.example.ps1" }
+$sdk   = $env:ANDROID_HOME
 $bt    = "$sdk\build-tools\36.1.0"
 $jar   = "$sdk\platforms\android-36\android.jar"
-$jdk   = "C:\Users\Rogger\Clone moises\.tools\jdk-21.0.13+9"
-$env:JAVA_HOME = $jdk; $env:Path = "$jdk\bin;$env:Path"
+$jdk   = $env:JAVA_HOME
+$env:Path = "$jdk\bin;$env:Path"
 $out   = "$here\build"
 
 Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue

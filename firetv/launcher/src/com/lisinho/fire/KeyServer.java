@@ -120,7 +120,7 @@ final class KeyServer {
         o.flush();
     }
 
-    /** IP da TV na rede de casa (ex.: 192.168.1.12). */
+    /** IP da TV na rede de casa (ex.: 192.168.0.50). */
     static String localIp() {
         try {
             for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {

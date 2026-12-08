@@ -9,6 +9,8 @@
 ![webOS](https://img.shields.io/badge/LG-webOS-A50034?style=for-the-badge&logo=lg&logoColor=white)
 ![Licença](https://img.shields.io/badge/uso-pessoal-blue?style=for-the-badge)
 
+### 🌐 [**Ver a página do projeto →**](https://littlerogger.github.io/lisinho-tv/)
+
 </div>
 
 ---
@@ -29,11 +31,11 @@
 
 | Tela inicial (Fire TV) | Detalhe do título |
 |:---:|:---:|
-| ![Home Fire TV](docs/screenshots/firetv-home.png) | ![Detalhe](docs/screenshots/firetv-detalhe.png) |
+| ![Home Fire TV](docs/screenshots/firetv-home.jpg) | ![Detalhe](docs/screenshots/firetv-detalhe.jpg) |
 
-| Tela inicial (LG webOS) | Abrindo no app de IPTV |
+| Tela inicial (LG webOS) | Filmes e séries em alta |
 |:---:|:---:|
-| ![Home webOS](docs/screenshots/webos-home.png) | ![RTV](docs/screenshots/rtv-filmes.png) |
+| ![Home webOS](docs/screenshots/webos-home.jpg) | ![Em alta](docs/screenshots/firetv-posters.jpg) |
 
 ---
 

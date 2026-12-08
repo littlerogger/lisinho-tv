@@ -1,163 +1,289 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="no-js">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lisinho TV — launcher para TV Box, Fire TV e LG webOS</title>
-<meta name="description" content="Um launcher único para TV Box, Fire TV e TV LG (webOS): clima, filmes e séries em alta, futebol, NBA, notícias e seus apps à mão.">
+<title>Lisinho TV — a sua TV, do seu jeito</title>
+<meta name="description" content="Um launcher único para TV Box, Fire TV e TV LG (webOS): clima, filmes e séries em alta, futebol, NBA, notícias e os seus apps logo à mão.">
+<meta property="og:title" content="Lisinho TV">
+<meta property="og:description" content="Uma tela inicial limpa e rápida para TV Box, Fire TV e TV LG (webOS).">
+<meta property="og:type" content="website">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#0b0f17; --bg2:#0f1522; --card:#141c2b; --line:#1f2a3d;
-    --ink:#eef3fb; --mut:#9fb0c9; --accent:#4fc3f7; --accent2:#38e0a5;
+    --bg:#060708; --bg-soft:#0c0e12; --card:#101318; --card-hi:#151a21;
+    --line:rgba(255,255,255,.08); --line-hi:rgba(255,255,255,.14);
+    --ink:#f4f6fa; --mut:#9aa6b6; --dim:#6b7686;
+    --accent:#5cc8ff; --accent2:#8b7bff; --accent3:#43e0b0;
+    --radius:20px; --max:1120px;
   }
   *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
+  html{scroll-behavior:smooth; -webkit-text-size-adjust:100%}
   body{
     margin:0; background:var(--bg); color:var(--ink);
-    font-family:Inter,system-ui,sans-serif; line-height:1.6;
-    -webkit-font-smoothing:antialiased;
+    font-family:Inter,system-ui,-apple-system,sans-serif; line-height:1.6;
+    overflow-x:hidden; -webkit-font-smoothing:antialiased;
   }
-  a{color:var(--accent); text-decoration:none}
-  .wrap{max-width:1040px; margin:0 auto; padding:0 20px}
-  .btn{
-    display:inline-flex; align-items:center; gap:.5em; font-weight:700;
-    padding:.8em 1.4em; border-radius:999px; transition:.15s; font-size:.98rem;
-  }
-  .btn-primary{background:var(--accent); color:#06121a}
-  .btn-primary:hover{filter:brightness(1.08); transform:translateY(-1px)}
-  .btn-ghost{border:1px solid var(--line); color:var(--ink)}
-  .btn-ghost:hover{border-color:var(--accent); color:var(--accent)}
+  h1,h2,h3{font-family:Sora,Inter,sans-serif; letter-spacing:-.02em; line-height:1.05; margin:0}
+  a{color:inherit; text-decoration:none}
+  .wrap{max-width:var(--max); margin:0 auto; padding:0 24px}
+  .eyebrow{font-size:.78rem; font-weight:700; letter-spacing:.18em; text-transform:uppercase;
+    color:var(--accent); display:inline-block}
+  .grad{background:linear-gradient(104deg,var(--accent),var(--accent2) 55%,var(--accent3));
+    -webkit-background-clip:text; background-clip:text; color:transparent}
 
-  /* HERO */
-  header.hero{
-    position:relative; overflow:hidden; text-align:center;
-    padding:96px 0 72px;
-    background:
-      radial-gradient(900px 420px at 50% -8%, rgba(79,195,247,.20), transparent 60%),
-      radial-gradient(700px 360px at 85% 10%, rgba(56,224,165,.12), transparent 60%),
-      var(--bg);
-    border-bottom:1px solid var(--line);
-  }
-  .tv{font-size:3.1rem; line-height:1}
-  .hero h1{font-size:clamp(2.6rem,7vw,4.4rem); font-weight:900; margin:.25em 0 .15em; letter-spacing:-.02em}
-  .hero .grad{background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent}
-  .hero p.sub{font-size:clamp(1.05rem,2.4vw,1.3rem); color:var(--mut); max-width:640px; margin:0 auto 1.6em}
-  .cta{display:flex; gap:.8em; justify-content:center; flex-wrap:wrap}
-  .badges{display:flex; gap:.5em; justify-content:center; flex-wrap:wrap; margin-top:2.4em}
-  .badge{font-size:.82rem; font-weight:600; color:var(--mut); border:1px solid var(--line); background:var(--bg2); padding:.4em 1em; border-radius:999px}
+  /* buttons */
+  .btn{display:inline-flex; align-items:center; gap:.55em; font-weight:600; font-size:.98rem;
+    padding:.85em 1.5em; border-radius:999px; transition:transform .18s ease, filter .18s ease, background .18s, border-color .18s; white-space:nowrap}
+  .btn-primary{background:linear-gradient(104deg,var(--accent),var(--accent2)); color:#071019; font-weight:700;
+    box-shadow:0 10px 30px -10px rgba(92,200,255,.5)}
+  .btn-primary:hover{transform:translateY(-2px); filter:brightness(1.07)}
+  .btn-ghost{color:var(--ink); border:1px solid var(--line-hi); background:rgba(255,255,255,.02)}
+  .btn-ghost:hover{border-color:var(--accent); color:var(--accent); transform:translateY(-2px)}
 
-  section{padding:72px 0}
-  h2{font-size:clamp(1.7rem,4vw,2.2rem); font-weight:800; margin:0 0 .15em; letter-spacing:-.01em}
-  .lead{color:var(--mut); margin:0 0 2.4em; font-size:1.05rem}
+  /* nav */
+  nav{position:sticky; top:0; z-index:50; backdrop-filter:blur(14px);
+    background:rgba(6,7,8,.6); border-bottom:1px solid transparent; transition:border-color .3s, background .3s}
+  nav.scrolled{border-color:var(--line); background:rgba(6,7,8,.82)}
+  .nav-in{display:flex; align-items:center; justify-content:space-between; height:68px}
+  .logo{display:flex; align-items:center; gap:.55em; font-family:Sora; font-weight:800; font-size:1.12rem}
+  .logo .dot{width:30px; height:30px; border-radius:9px; display:grid; place-items:center; font-size:1rem;
+    background:linear-gradient(135deg,var(--accent),var(--accent2)); box-shadow:0 6px 18px -6px rgba(139,123,255,.6)}
+  .nav-links{display:flex; align-items:center; gap:30px}
+  .nav-links a.lk{color:var(--mut); font-size:.94rem; font-weight:500; transition:color .18s}
+  .nav-links a.lk:hover{color:var(--ink)}
+  @media(max-width:760px){ .nav-links a.lk{display:none} }
 
-  /* FEATURES */
-  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px}
-  .feat{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:22px}
-  .feat .ic{font-size:1.7rem; margin-bottom:.3em}
-  .feat h3{margin:.1em 0 .25em; font-size:1.08rem}
-  .feat p{margin:0; color:var(--mut); font-size:.95rem}
+  /* hero */
+  .hero{position:relative; text-align:center; padding:92px 0 40px; overflow:hidden}
+  .glow{position:absolute; inset:0; z-index:-1; pointer-events:none}
+  .glow::before,.glow::after{content:""; position:absolute; border-radius:50%; filter:blur(90px); opacity:.5}
+  .glow::before{width:620px; height:620px; top:-240px; left:50%; transform:translateX(-50%);
+    background:radial-gradient(circle,rgba(92,200,255,.5),transparent 60%)}
+  .glow::after{width:520px; height:520px; top:-120px; right:4%;
+    background:radial-gradient(circle,rgba(139,123,255,.4),transparent 60%)}
+  .hero h1{font-size:clamp(2.7rem,6.6vw,5rem); font-weight:800; margin:.5em auto .34em; max-width:14ch}
+  .hero .sub{color:var(--mut); font-size:clamp(1.05rem,2.2vw,1.3rem); max-width:620px; margin:0 auto 2em}
+  .hero .cta{display:flex; gap:14px; justify-content:center; flex-wrap:wrap}
+  .chips{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:30px}
+  .chip{display:inline-flex; align-items:center; gap:.5em; font-size:.85rem; font-weight:600; color:var(--mut);
+    border:1px solid var(--line); background:var(--bg-soft); padding:.5em 1.05em; border-radius:999px}
+  .chip b{color:var(--ink); font-weight:600}
 
-  /* SHOTS */
-  .shots{display:grid; grid-template-columns:repeat(2,1fr); gap:18px}
-  .shot{background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden}
+  /* framed screenshot */
+  .frame{position:relative; margin:56px auto 0; max-width:960px; border-radius:var(--radius);
+    padding:10px; background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.02));
+    border:1px solid var(--line-hi);
+    box-shadow:0 40px 120px -40px rgba(92,200,255,.35), 0 20px 60px -30px rgba(0,0,0,.8)}
+  .frame img{display:block; width:100%; height:auto; border-radius:12px}
+  .frame .bar{display:flex; gap:7px; padding:3px 4px 11px}
+  .frame .bar i{width:11px; height:11px; border-radius:50%; background:rgba(255,255,255,.16)}
+
+  /* sections */
+  section{padding:96px 0; position:relative}
+  .sec-head{text-align:center; max-width:620px; margin:0 auto 56px}
+  .sec-head h2{font-size:clamp(1.9rem,4.4vw,2.9rem); font-weight:800; margin:.25em 0 .3em}
+  .sec-head p{color:var(--mut); font-size:1.08rem; margin:0}
+
+  /* feature grid */
+  .feats{display:grid; grid-template-columns:repeat(3,1fr); gap:18px}
+  @media(max-width:860px){ .feats{grid-template-columns:repeat(2,1fr)} }
+  @media(max-width:560px){ .feats{grid-template-columns:1fr} }
+  .feat{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:26px;
+    transition:transform .2s ease, border-color .2s, background .2s}
+  .feat:hover{transform:translateY(-4px); border-color:var(--line-hi); background:var(--card-hi)}
+  .feat .ic{width:46px; height:46px; border-radius:12px; display:grid; place-items:center; font-size:1.4rem; margin-bottom:16px;
+    background:linear-gradient(135deg,rgba(92,200,255,.16),rgba(139,123,255,.16)); border:1px solid var(--line-hi)}
+  .feat h3{font-family:Inter; font-weight:700; font-size:1.12rem; letter-spacing:-.01em; margin-bottom:6px}
+  .feat p{color:var(--mut); font-size:.96rem; margin:0}
+
+  /* showcase alternating */
+  .show{display:grid; grid-template-columns:1fr 1fr; gap:56px; align-items:center; margin:0 auto}
+  .show + .show{margin-top:110px}
+  @media(max-width:820px){ .show{grid-template-columns:1fr; gap:32px} .show .shot{order:2} }
+  .show h2{font-size:clamp(1.7rem,3.6vw,2.5rem); font-weight:800; margin:.4em 0 .5em}
+  .show p{color:var(--mut); font-size:1.06rem; margin:0 0 1.4em}
+  .show ul{list-style:none; margin:0; padding:0; display:grid; gap:12px}
+  .show li{display:flex; gap:.7em; align-items:flex-start; color:var(--ink); font-size:1rem}
+  .show li::before{content:""; flex:none; margin-top:.5em; width:7px; height:7px; border-radius:50%;
+    background:linear-gradient(135deg,var(--accent),var(--accent2)); box-shadow:0 0 10px rgba(92,200,255,.7)}
+  .shot{border-radius:var(--radius); overflow:hidden; border:1px solid var(--line-hi);
+    background:var(--bg-soft); box-shadow:0 30px 80px -40px rgba(0,0,0,.9)}
   .shot img{display:block; width:100%; height:auto}
-  .shot span{display:block; padding:12px 16px; color:var(--mut); font-size:.9rem; font-weight:600}
 
-  /* PLATFORMS */
-  .plats{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px}
-  .plat{background:linear-gradient(180deg,var(--card),var(--bg2)); border:1px solid var(--line); border-radius:16px; padding:24px}
-  .plat .tag{font-size:.78rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--accent)}
-  .plat h3{margin:.3em 0 .1em; font-size:1.3rem}
-  .plat code{color:var(--mut); font-size:.85rem; background:var(--bg); padding:.15em .5em; border-radius:6px; border:1px solid var(--line)}
-  .plat p{color:var(--mut); font-size:.94rem; margin:.8em 0 0}
+  /* platforms */
+  .plats{display:grid; grid-template-columns:repeat(3,1fr); gap:18px}
+  @media(max-width:760px){ .plats{grid-template-columns:1fr} }
+  .plat{position:relative; background:linear-gradient(180deg,var(--card-hi),var(--card)); border:1px solid var(--line);
+    border-radius:var(--radius); padding:28px; overflow:hidden; transition:border-color .2s, transform .2s}
+  .plat:hover{border-color:var(--line-hi); transform:translateY(-4px)}
+  .plat::before{content:""; position:absolute; top:-40px; right:-40px; width:140px; height:140px; border-radius:50%;
+    filter:blur(50px); opacity:.5; background:var(--g)}
+  .plat .tg{font-size:.76rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--mut)}
+  .plat h3{font-family:Inter; font-weight:700; font-size:1.45rem; margin:.3em 0 .5em}
+  .plat code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.82rem; color:var(--accent);
+    background:rgba(92,200,255,.08); border:1px solid rgba(92,200,255,.2); padding:.2em .6em; border-radius:7px}
+  .plat p{color:var(--mut); font-size:.96rem; margin:.9em 0 0}
 
-  /* PRIVACY */
-  .note{background:rgba(56,224,165,.07); border:1px solid rgba(56,224,165,.3); border-radius:16px; padding:22px 24px}
-  .note h3{margin:0 0 .4em; color:var(--accent2)}
-  .note ul{margin:0; padding-left:1.2em; color:var(--mut)}
-  .note li{margin:.3em 0}
+  /* privacy */
+  .privacy{max-width:820px; margin:0 auto; background:
+    radial-gradient(600px 200px at 50% 0%, rgba(67,224,176,.1), transparent 70%), var(--card);
+    border:1px solid var(--line); border-radius:var(--radius); padding:40px}
+  .privacy h2{font-size:clamp(1.6rem,3.4vw,2.2rem); font-weight:800; text-align:center; margin-bottom:8px}
+  .privacy > p{color:var(--mut); text-align:center; margin:0 auto 28px; max-width:520px}
+  .privacy ul{list-style:none; margin:0; padding:0; display:grid; gap:14px}
+  .privacy li{display:flex; gap:.8em; align-items:flex-start; color:var(--ink); font-size:1rem}
+  .privacy li .k{flex:none; color:var(--accent3)}
 
-  footer{border-top:1px solid var(--line); padding:40px 0; text-align:center; color:var(--mut); font-size:.9rem}
+  /* CTA band */
+  .cta-band{text-align:center; background:
+    radial-gradient(700px 300px at 50% 120%, rgba(92,200,255,.18), transparent 70%)}
+  .cta-band h2{font-size:clamp(2rem,5vw,3.2rem); font-weight:800; margin-bottom:.4em}
+  .cta-band p{color:var(--mut); font-size:1.1rem; max-width:480px; margin:0 auto 2em}
 
-  @media (max-width:640px){
-    .shots{grid-template-columns:1fr}
-    header.hero{padding:72px 0 56px}
-    section{padding:56px 0}
-  }
+  /* footer */
+  footer{border-top:1px solid var(--line); padding:44px 0; color:var(--dim); font-size:.9rem}
+  .foot-in{display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap}
+  footer a{color:var(--mut)} footer a:hover{color:var(--ink)}
+
+  /* reveal */
+  .no-js .reveal{opacity:1}
+  html:not(.no-js) .reveal{opacity:0; transform:translateY(24px); transition:opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1)}
+  html:not(.no-js) .reveal.in{opacity:1; transform:none}
+  @media(prefers-reduced-motion:reduce){ html:not(.no-js) .reveal{opacity:1; transform:none; transition:none} }
 </style>
 </head>
 <body>
+<script>document.documentElement.classList.remove('no-js')</script>
 
-<header class="hero">
-  <div class="wrap">
-    <div class="tv">📺</div>
-    <h1>Lisinho <span class="grad">TV</span></h1>
-    <p class="sub">Um launcher único para <strong>TV Box</strong>, <strong>Fire TV</strong> e <strong>TV LG&nbsp;(webOS)</strong>. Clima, filmes e séries em alta, futebol, NBA, notícias e os seus apps logo à mão.</p>
-    <div class="cta">
-      <a class="btn btn-primary" href="../../releases">⬇️ Baixar (Releases)</a>
-      <a class="btn btn-ghost" href="https://github.com/littlerogger/lisinho-tv">⟨ ⟩ Ver o código</a>
+<nav id="nav">
+  <div class="wrap nav-in">
+    <a class="logo" href="#top"><span class="dot">📺</span> Lisinho <span class="grad">TV</span></a>
+    <div class="nav-links">
+      <a class="lk" href="#recursos">Recursos</a>
+      <a class="lk" href="#telas">Telas</a>
+      <a class="lk" href="#versoes">Versões</a>
+      <a class="btn btn-ghost" href="https://github.com/littlerogger/lisinho-tv">GitHub ↗</a>
     </div>
-    <div class="badges">
-      <span class="badge">🤖 TV Box Android</span>
-      <span class="badge">🔥 Amazon Fire TV</span>
-      <span class="badge">📺 LG webOS</span>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="glow"></div>
+  <div class="wrap">
+    <span class="eyebrow reveal">TV Box · Fire TV · LG webOS</span>
+    <h1 class="reveal">A sua TV, <span class="grad">do seu jeito.</span></h1>
+    <p class="sub reveal">Um launcher único e rápido para três aparelhos. Clima, filmes e séries em alta, futebol, NBA, notícias e os seus apps — tudo na primeira tela, sem propaganda.</p>
+    <div class="cta reveal">
+      <a class="btn btn-primary" href="../../releases">⬇️ Baixar agora</a>
+      <a class="btn btn-ghost" href="#telas">Ver as telas</a>
+    </div>
+    <div class="chips reveal">
+      <span class="chip">🤖 <b>TV Box</b> Android</span>
+      <span class="chip">🔥 <b>Fire TV</b></span>
+      <span class="chip">📺 <b>LG</b> webOS</span>
+    </div>
+    <div class="frame reveal">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <img src="screenshots/firetv-home.jpg" alt="Tela inicial do Lisinho TV" fetchpriority="high">
     </div>
   </div>
 </header>
 
-<section>
+<section id="recursos">
   <div class="wrap">
-    <h2>O que ele faz</h2>
-    <p class="lead">Tudo o que importa na primeira tela, sem propaganda e sem enrolação.</p>
-    <div class="grid">
-      <div class="feat"><div class="ic">🕑</div><h3>Relógio e clima</h3><p>A hora, a data e a previsão da sua cidade para os próximos dias.</p></div>
-      <div class="feat"><div class="ic">🔥</div><h3>Em alta na semana</h3><p>Filmes e séries em destaque, lançamentos nos cinemas e onde assistir (TMDB).</p></div>
-      <div class="feat"><div class="ic">⚽</div><h3>Futebol e NBA</h3><p>Os próximos jogos dos campeonatos, direto na tela inicial.</p></div>
-      <div class="feat"><div class="ic">📰</div><h3>Notícias</h3><p>As manchetes do g1 passando na parte de baixo.</p></div>
-      <div class="feat"><div class="ic">🎬</div><h3>Tela de detalhes</h3><p>Arte, nota e sinopse — com um botão que abre direto no seu app de IPTV, já na busca certa.</p></div>
-      <div class="feat"><div class="ic">📱</div><h3>Seus apps</h3><p>Em destaque, com os ícones originais, na ordem que você escolher.</p></div>
+    <div class="sec-head reveal">
+      <span class="eyebrow">Recursos</span>
+      <h2>Tudo o que importa, de primeira</h2>
+      <p>Sem menus escondidos e sem enrolação. Você liga a TV e já está tudo ali.</p>
+    </div>
+    <div class="feats">
+      <div class="feat reveal"><div class="ic">🕑</div><h3>Relógio e clima</h3><p>A hora, a data e a previsão da sua cidade para os próximos dias.</p></div>
+      <div class="feat reveal"><div class="ic">🔥</div><h3>Em alta na semana</h3><p>Filmes e séries em destaque, lançamentos nos cinemas e onde assistir, via TMDB.</p></div>
+      <div class="feat reveal"><div class="ic">⚽</div><h3>Futebol e NBA</h3><p>Os próximos jogos dos campeonatos, direto na tela inicial.</p></div>
+      <div class="feat reveal"><div class="ic">📰</div><h3>Notícias</h3><p>As manchetes do g1 passando discretamente na parte de baixo.</p></div>
+      <div class="feat reveal"><div class="ic">🎬</div><h3>Abre direto no IPTV</h3><p>A tela de detalhes tem um botão que abre o título já na busca certa do seu app.</p></div>
+      <div class="feat reveal"><div class="ic">📱</div><h3>Seus apps, sua ordem</h3><p>Em destaque, com os ícones originais, organizados do jeito que você quiser.</p></div>
     </div>
   </div>
 </section>
 
-<section style="background:var(--bg2); border-top:1px solid var(--line); border-bottom:1px solid var(--line)">
+<section id="telas" style="background:var(--bg-soft); border-top:1px solid var(--line); border-bottom:1px solid var(--line)">
   <div class="wrap">
-    <h2>Como fica na tela</h2>
-    <p class="lead">Capturas reais, rodando na TV.</p>
-    <div class="shots">
-      <div class="shot"><img src="screenshots/firetv-home.png" alt="Tela inicial no Fire TV" loading="lazy"><span>Tela inicial — Fire TV</span></div>
-      <div class="shot"><img src="screenshots/firetv-detalhe.png" alt="Tela de detalhe de um filme" loading="lazy"><span>Detalhe do título, com botão para o IPTV</span></div>
-      <div class="shot"><img src="screenshots/webos-home.png" alt="Tela inicial na LG webOS" loading="lazy"><span>Tela inicial — LG webOS</span></div>
-      <div class="shot"><img src="screenshots/rtv-filmes.png" alt="Catálogo aberto no app de IPTV" loading="lazy"><span>Abrindo o título no app de IPTV</span></div>
+    <div class="sec-head reveal">
+      <span class="eyebrow">Telas</span>
+      <h2>Bonito em qualquer tela</h2>
+      <p>Capturas reais, rodando na TV.</p>
+    </div>
+
+    <div class="show reveal">
+      <div class="txt">
+        <h2>Detalhes com a cara do título</h2>
+        <p>Toque num destaque e abra uma tela cheia com a arte, a nota, o ano, os gêneros e a sinopse — e onde dá pra assistir.</p>
+        <ul>
+          <li>Arte de fundo e pôster de verdade</li>
+          <li>Nota, ano e gêneros num piscar</li>
+          <li>Botão que já leva ao app de IPTV na busca certa</li>
+        </ul>
+      </div>
+      <div class="shot"><img src="screenshots/firetv-detalhe.jpg" alt="Tela de detalhe de um filme" loading="lazy"></div>
+    </div>
+
+    <div class="show reveal">
+      <div class="shot"><img src="screenshots/webos-home.jpg" alt="Tela inicial na LG webOS" loading="lazy"></div>
+      <div class="txt">
+        <h2>Uma Home de verdade na LG</h2>
+        <p>Na TV LG, o Lisinho vira a tela inicial do botão Home — com os apps grandes, os ícones originais e o clima no topo.</p>
+        <ul>
+          <li>Assume o botão Home (com root + Home Chooser)</li>
+          <li>Ícones originais dos seus apps</li>
+          <li>Arrasta e reordena os apps como quiser</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="show reveal">
+      <div class="txt">
+        <h2>Filmes e séries em alta</h2>
+        <p>Os destaques da semana e o que está nos cinemas, com pôster e nota, puxados na hora do TMDB.</p>
+        <ul>
+          <li>Em alta na semana e nos cinemas</li>
+          <li>Pôsteres e notas atualizados</li>
+          <li>Sua chave do TMDB fica só na TV</li>
+        </ul>
+      </div>
+      <div class="shot"><img src="screenshots/firetv-posters.jpg" alt="Catálogo de filmes em alta" loading="lazy"></div>
     </div>
   </div>
 </section>
 
-<section>
+<section id="versoes">
   <div class="wrap">
-    <h2>As três versões</h2>
-    <p class="lead">O mesmo launcher, adaptado para cada aparelho da casa.</p>
+    <div class="sec-head reveal">
+      <span class="eyebrow">Versões</span>
+      <h2>Um launcher, três aparelhos</h2>
+      <p>O mesmo projeto, adaptado para cada TV da casa.</p>
+    </div>
     <div class="plats">
-      <div class="plat">
-        <div class="tag">Android</div>
+      <div class="plat reveal" style="--g:linear-gradient(135deg,#3DDC84,#5cc8ff)">
+        <div class="tg">🤖 Android</div>
         <h3>TV Box</h3>
         <code>com.lisinho.launcher</code>
         <p>App nativo que assume a tela inicial da sua TV Box Android.</p>
       </div>
-      <div class="plat">
-        <div class="tag">Amazon</div>
+      <div class="plat reveal" style="--g:linear-gradient(135deg,#FF9900,#8b7bff)">
+        <div class="tg">🔥 Amazon</div>
         <h3>Fire TV</h3>
         <code>com.lisinho.fire</code>
-        <p>Versão Lisinho Fire, com scripts para desativar os apps da Amazon que você não usa.</p>
+        <p>A versão Lisinho Fire, com scripts para desativar os apps da Amazon que você não usa.</p>
       </div>
-      <div class="plat">
-        <div class="tag">LG</div>
+      <div class="plat reveal" style="--g:linear-gradient(135deg,#A50034,#5cc8ff)">
+        <div class="tg">📺 LG</div>
         <h3>webOS</h3>
         <code>com.lisinho.lg</code>
-        <p>App web que vira a Home de verdade (botão Home) com root e o Home Chooser.</p>
+        <p>App web que vira a Home de verdade, com root e o Home Chooser.</p>
       </div>
     </div>
   </div>
@@ -165,22 +291,52 @@
 
 <section style="padding-top:0">
   <div class="wrap">
-    <div class="note">
-      <h3>🔒 Privacidade em primeiro lugar</h3>
+    <div class="privacy reveal">
+      <h2>🔒 Privacidade em primeiro lugar</h2>
+      <p>O launcher é só seu. Nada sai da sua rede sem você querer.</p>
       <ul>
-        <li>A chave da API do TMDB <strong>não fica no código</strong>: é digitada na própria TV ou enviada pelo celular, por uma pagininha na sua rede local.</li>
-        <li>Sem senhas, chaves ou tokens no repositório.</li>
-        <li>Nenhuma telemetria: o launcher não manda dados seus para lugar nenhum.</li>
+        <li><span class="k">✓</span><span>A chave da API do TMDB <b>não fica no código</b>: é digitada na própria TV ou enviada pelo celular, por uma pagininha na sua rede local.</span></li>
+        <li><span class="k">✓</span><span>Sem senhas, chaves ou tokens no repositório.</span></li>
+        <li><span class="k">✓</span><span>Nenhuma telemetria — o launcher não manda dados seus para lugar nenhum.</span></li>
       </ul>
     </div>
   </div>
 </section>
 
+<section class="cta-band">
+  <div class="wrap reveal">
+    <h2>Deixe a sua TV do <span class="grad">seu jeito</span></h2>
+    <p>Baixe o APK ou o IPK pronto, ou pegue o código e compile você mesmo.</p>
+    <div class="cta" style="display:flex; gap:14px; justify-content:center; flex-wrap:wrap">
+      <a class="btn btn-primary" href="../../releases">⬇️ Baixar (Releases)</a>
+      <a class="btn btn-ghost" href="https://github.com/littlerogger/lisinho-tv">⟨ ⟩ Ver o código</a>
+    </div>
+  </div>
+</section>
+
 <footer>
-  <div class="wrap">
-    <p><a href="https://github.com/littlerogger/lisinho-tv">github.com/littlerogger/lisinho-tv</a> · Feito com carinho para a TV lá de casa. 🛋️</p>
+  <div class="wrap foot-in">
+    <div class="logo" style="font-size:1rem"><span class="dot" style="width:26px;height:26px;font-size:.9rem">📺</span> Lisinho TV</div>
+    <div>Feito com carinho para a TV lá de casa. 🛋️ · <a href="https://github.com/littlerogger/lisinho-tv">GitHub</a></div>
   </div>
 </footer>
 
+<script>
+  // nav shadow on scroll
+  var nav = document.getElementById('nav');
+  var onScroll = function(){ nav.classList.toggle('scrolled', window.scrollY > 8); };
+  onScroll(); window.addEventListener('scroll', onScroll, {passive:true});
+
+  // reveal on view
+  var els = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, {rootMargin:'0px 0px -8% 0px', threshold:.08});
+    els.forEach(function(el, i){ el.style.transitionDelay = (Math.min(i%6,5)*0.05)+'s'; io.observe(el); });
+  } else {
+    els.forEach(function(el){ el.classList.add('in'); });
+  }
+</script>
 </body>
 </html>

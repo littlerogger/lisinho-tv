@@ -327,15 +327,22 @@
   var onScroll = function(){ nav.classList.toggle('scrolled', window.scrollY > 8); };
   onScroll(); window.addEventListener('scroll', onScroll, {passive:true});
 
-  // reveal on view
-  var els = document.querySelectorAll('.reveal');
+  // reveal on view — but anything already on screen shows immediately,
+  // and a safety net forces everything visible so content never gets stuck hidden.
+  var els = [].slice.call(document.querySelectorAll('.reveal'));
+  var showAll = function(){ els.forEach(function(el){ el.classList.add('in'); }); };
   if ('IntersectionObserver' in window){
     var io = new IntersectionObserver(function(entries){
       entries.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
-    }, {rootMargin:'0px 0px -8% 0px', threshold:.08});
-    els.forEach(function(el, i){ el.style.transitionDelay = (Math.min(i%6,5)*0.05)+'s'; io.observe(el); });
+    }, {rootMargin:'0px 0px -8% 0px', threshold:.06});
+    var vh = window.innerHeight || 800;
+    els.forEach(function(el, i){
+      if (el.getBoundingClientRect().top < vh*0.92){ el.classList.add('in'); }  // in first view -> no wait
+      else { el.style.transitionDelay = (Math.min(i%6,5)*0.05)+'s'; io.observe(el); }
+    });
+    setTimeout(showAll, 2500); // never leave anything hidden
   } else {
-    els.forEach(function(el){ el.classList.add('in'); });
+    showAll();
   }
 </script>
 </body>

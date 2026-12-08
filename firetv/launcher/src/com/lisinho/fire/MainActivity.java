@@ -272,7 +272,6 @@ public class MainActivity extends Activity {
 
         content.addView(buildHeader());
         content.addView(buildHero());
-        content.addView(buildPills());
 
         favRow = row("Seus apps");
         trendRow = row("Em alta na semana");
@@ -287,6 +286,10 @@ public class MainActivity extends Activity {
         allGrid.setClipToPadding(false);
         content.addView(allGrid, new LinearLayout.LayoutParams(-1, -2));
 
+        // botões de manutenção/configuração ficam no fim da lista, longe do caminho
+        content.addView(sectionTitle("Opções"));
+        content.addView(buildPills());
+
         root.addView(buildNewsBar(), new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         root.addView(buildDetail(), new FrameLayout.LayoutParams(-1, -1));
         root.getViewTreeObserver().addOnGlobalFocusChangeListener((old, now) -> {
@@ -295,9 +298,13 @@ public class MainActivity extends Activity {
         return root;
     }
 
-    /** Rolagem estilo TV: pílulas e "Seus apps" mostram o topo; as outras fileiras sobem para perto do topo. */
+    /** Rolagem estilo TV: "Seus apps" mostra o topo; as outras fileiras sobem para perto do topo. */
     void scrollToFocus(View v) {
-        if (isDescendant(v, favRow.items) || v.getParent() == freeBtn.getParent()) {
+        if (v.getParent() == freeBtn.getParent()) {   // botões do fim: rola até o final
+            scroll.smoothScrollTo(0, content.getHeight());
+            return;
+        }
+        if (isDescendant(v, favRow.items)) {
             scroll.smoothScrollTo(0, 0);
             return;
         }
@@ -411,7 +418,7 @@ public class MainActivity extends Activity {
         LinearLayout pills = new LinearLayout(this);
         pills.setOrientation(LinearLayout.HORIZONTAL);
         pills.setGravity(Gravity.CENTER_VERTICAL);
-        pills.setPadding(0, px(14), 0, 0);
+        pills.setPadding(0, px(4), 0, px(10));
         freeBtn = pill("Liberar memória", v -> freeMemory());
         pills.addView(freeBtn);
         pills.addView(pill("Tela da Amazon", v -> {

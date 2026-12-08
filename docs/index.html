@@ -29,7 +29,7 @@
     line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
   img{display:block;max-width:100%;height:auto}
   a{color:inherit;text-decoration:none}
-  h1,h2,h3{font-family:Manrope,Inter,sans-serif;letter-spacing:-.035em;line-height:1.05;margin:0;font-weight:700}
+  h1,h2,h3{font-family:Manrope,Inter,sans-serif;letter-spacing:-.035em;line-height:1.05;margin:0;font-weight:700;text-wrap:balance}
   p{margin:0}
   .wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
   .silver{background:linear-gradient(180deg,#ffffff 0%,#d6d6de 55%,#8d8d99 100%);
@@ -136,35 +136,53 @@
   .c-detail .shot,.c-apps .shot{margin:24px -28px -28px;border-top:1px solid var(--line)}
   .c-detail .shot img,.c-apps .shot img{width:100%}
 
-  /* ---------- orb (anel animado) ---------- */
-  .orbwrap{position:relative;height:420px;display:grid;place-items:center;overflow:hidden}
-  .orb{position:relative;width:220px;height:220px;border-radius:50%}
-  .orb::before,.orb::after{content:"";position:absolute;inset:0;border-radius:50%}
-  .orb::before{background:conic-gradient(from 0deg,#38bdf8,#8b5cf6,#ec4899,#f59e0b,#38bdf8);
-    -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
-            mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
-    animation:spin 8s linear infinite;filter:drop-shadow(0 0 14px rgba(139,92,246,.8))}
-  .orb::after{inset:22%;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.22),rgba(139,92,246,.15) 45%,transparent 70%);filter:blur(2px)}
-  .ring{position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.07)}
-  .ring.r1{width:300px;height:300px}.ring.r2{width:370px;height:370px}.ring.r3{width:560px;height:560px}
-  .orbit{position:absolute;width:370px;height:370px;animation:spin 40s linear infinite}
-  .orbit span{position:absolute;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:1.2rem;
-    background:#131318;border:1px solid var(--line2);animation:spin 40s linear infinite reverse}
-  .orbit span:nth-child(1){top:-23px;left:162px}
-  .orbit span:nth-child(2){top:162px;right:-23px}
-  .orbit span:nth-child(3){bottom:-23px;left:162px}
-  .orbit span:nth-child(4){top:162px;left:-23px}
-  .orbwrap .tv-ico{position:absolute;font:800 1.05rem Manrope,sans-serif;letter-spacing:-.03em;color:#fff}
-  @keyframes spin{to{transform:rotate(360deg)}}
+  /* ---------- ícones (traço com degradê) ---------- */
+  .ico{width:24px;height:24px;fill:none;stroke:url(#gi);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .brand{display:inline-block;fill:currentColor;flex:none}
+  .chip{display:inline-flex;align-items:center;gap:8px}
+  .chip .brand{width:18px;height:18px}
+  .chip .brand.fire{width:34px;height:34px;margin:-8px -2px}
+  .c-fire{color:#ff6a2b}.c-android{color:#3ddc84}.c-lg{color:#fff}
+
+  /* ---------- fontes de dados ---------- */
+  .flow{display:grid;grid-template-columns:1fr minmax(0,1.45fr) 1fr;gap:64px;align-items:center}
+  .flow .col{display:grid;gap:18px}
+  .src.card{overflow:visible;padding:20px 22px;display:flex;gap:14px;align-items:flex-start}
+  .src .si{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;
+    background:radial-gradient(circle at 30% 25%,#24242c,#0f0f13);border:1px solid var(--line2)}
+  .src .si .ico{width:21px;height:21px}
+  .src h3{font-size:1.02rem;letter-spacing:-.01em}
+  .src p{font-size:.85rem;margin-top:3px}
+  .src .when{display:inline-flex;align-items:center;gap:7px;margin-top:10px;font-size:.74rem;color:#c9c9d3}
+  .src .when::before{content:"";width:6px;height:6px;border-radius:50%;background:#43e0b0;box-shadow:0 0 8px #43e0b0;animation:blink 2.2s ease-in-out infinite}
+  .src::after{content:"";position:absolute;top:50%;width:64px;height:2px;margin-top:-1px;border-radius:2px;
+    background:linear-gradient(90deg,transparent,#a78bfa,#f472b6,transparent) 0 0/45% 100% no-repeat,rgba(255,255,255,.08);
+    animation:flowR 2.6s linear infinite}
+  .col.l .src::after{left:100%}
+  .col.r .src::after{right:100%;animation-name:flowL}
+  .col .src:nth-child(2)::after{animation-delay:-1.3s}
+  .flow .stage{margin:0}
+  .flow .halo{inset:10% 0 0}
+  @keyframes flowR{from{background-position:-90% 0,0 0}to{background-position:190% 0,0 0}}
+  @keyframes flowL{from{background-position:190% 0,0 0}to{background-position:-90% 0,0 0}}
+  @keyframes blink{50%{opacity:.3}}
+  @media (max-width:980px){
+    .flow{grid-template-columns:1fr 1fr;gap:16px}
+    .flow .center{grid-column:1/-1;order:-1;margin-bottom:14px}
+    .src::after{display:none}
+  }
+  @media (max-width:560px){.flow{grid-template-columns:1fr}}
 
   /* ---------- rolagem fixa (lista + TV) ---------- */
   .sticky-sec{display:grid;grid-template-columns:1fr 1.15fr;gap:60px}
   .steps{padding:12vh 0}
   .step{min-height:62vh;display:flex;align-items:center;gap:22px;opacity:.28;transition:opacity .4s}
   .step.on{opacity:1}
-  .step .ic{flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-size:1.4rem;position:relative;
-    background:radial-gradient(circle at 30% 25%,#26262e,#0d0d10);border:1px solid var(--line2)}
-  .step.on .ic{box-shadow:0 0 0 1px rgba(139,92,246,.5),0 0 26px -2px rgba(139,92,246,.7)}
+  .step .ic{flex:none;width:60px;height:60px;border-radius:18px;display:grid;place-items:center;position:relative;
+    background:radial-gradient(circle at 30% 20%,#2a2a33,#0d0d10 70%);border:1px solid var(--line2);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08);transition:box-shadow .4s,transform .4s}
+  .step .ic .ico{width:26px;height:26px}
+  .step.on .ic{transform:scale(1.06);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 0 1px rgba(167,139,250,.55),0 10px 34px -6px rgba(139,92,246,.75)}
   .step h3{font-size:clamp(1.6rem,3vw,2.35rem)}
   .step p{color:var(--mut);margin-top:10px;max-width:36ch}
   .pin{position:sticky;top:0;height:100vh;display:flex;align-items:center}
@@ -186,8 +204,11 @@
   .plats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
   @media (max-width:900px){.plats{grid-template-columns:1fr}}
   .plat{padding:30px}
-  .plat .pi{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:1.4rem;margin-bottom:22px;
-    background:rgba(255,255,255,.04);border:1px solid var(--line2)}
+  .plat .pi{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;margin-bottom:22px;
+    background:radial-gradient(circle at 30% 20%,#25252d,#0f0f13);border:1px solid var(--line2);box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
+  .plat .pi .brand{width:28px;height:28px}
+  .plat .pi .brand.fire{width:46px;height:46px}
+  .plat .pi.lg{background:#a50034;border-color:rgba(255,255,255,.18)}
   .plat code{display:inline-block;margin-top:16px;font-size:.78rem;color:#c9c9d3;background:rgba(255,255,255,.05);border-radius:8px;padding:.3em .6em}
   .plat .tag{position:absolute;top:26px;right:26px;font-size:.72rem;color:var(--mut);border:1px solid var(--line2);border-radius:999px;padding:.25em .7em}
 
@@ -213,11 +234,6 @@
     .slides{aspect-ratio:16/9}.slides::after{display:none}
     .arrow{width:36px;height:36px}.arrow.prev{left:10px}.arrow.next{right:10px}
     .cap{position:static;padding:20px}
-    .orbwrap{height:340px}.orb{width:150px;height:150px}
-    .ring.r1{width:240px;height:240px}.ring.r2{width:330px;height:330px}.ring.r3{width:440px;height:440px}
-    .orbit{width:330px;height:330px}
-    .orbit span:nth-child(1),.orbit span:nth-child(3){left:142px}
-    .orbit span:nth-child(2),.orbit span:nth-child(4){top:142px}
     .glass{height:360px}
   }
 
@@ -228,7 +244,9 @@
   .inside .lead{color:var(--mut);margin-top:20px;max-width:46ch}
   .perks{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:44px}
   @media (max-width:520px){.perks{grid-template-columns:1fr}}
-  .perk .pi{font-size:1.3rem;margin-bottom:10px}
+  .perk .pi{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;margin-bottom:14px;
+    background:radial-gradient(circle at 30% 20%,#25252d,#0f0f13);border:1px solid var(--line2)}
+  .perk .pi .ico{width:22px;height:22px}
   .perk h3{font-size:1.15rem;letter-spacing:-.02em}
   .perk p{color:var(--mut);font-size:.92rem;margin-top:6px}
   .glass{position:relative;height:520px}
@@ -242,7 +260,8 @@
   .shape.s2{width:120px;height:120px;border-radius:50%;top:52%;left:8%;animation-delay:-2s}
   .shape.s3{width:150px;height:150px;border-radius:44px;top:58%;left:50%;rotate:18deg;animation-delay:-4s}
   .shape.s4{width:70px;height:70px;border-radius:50%;top:6%;left:72%;animation-delay:-1s;opacity:.85}
-  .shape span{position:absolute;inset:0;display:grid;place-items:center;font-size:2.6rem;filter:drop-shadow(0 4px 8px rgba(0,0,0,.3))}
+  .shape span{position:absolute;inset:0;display:grid;place-items:center;filter:drop-shadow(0 4px 10px rgba(40,10,80,.45))}
+  .shape span svg{width:46%;height:46%;max-width:64px;max-height:64px;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
   @keyframes float{50%{transform:translateY(-16px)}}
 
   /* ---------- CTA ---------- */
@@ -283,6 +302,23 @@
 </head>
 <body>
 <script>document.documentElement.classList.add('js')</script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs><linearGradient id="gi" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22">
+    <stop offset="0" stop-color="#7dd3fc"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9v10.5a1 1 0 0 0 1 1H10v-6h4v6h3.5a1 1 0 0 0 1-1V9"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2.8c.7 3.2 5.5 5.4 5.5 10.6a5.5 5.5 0 0 1-11 0c0-2.3 1-4 2.3-5.2.2 1.8 1 2.9 2.2 3.4-.2-3.2.2-6 1-8.8z"/><path d="M12 20.5a2.4 2.4 0 0 1-2.4-2.4c0-1.6 1.3-2.4 2.4-3.9 1.1 1.5 2.4 2.3 2.4 3.9a2.4 2.4 0 0 1-2.4 2.4z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13.5" rx="3"/><path d="M10.2 8.3v5l4.3-2.5z"/><path d="M8.5 21h7"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7.5 3.5h9v5.5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 5.5H4.5v1a3.5 3.5 0 0 0 3.4 3.5M16.5 5.5h3v1a3.5 3.5 0 0 1-3.4 3.5"/><path d="M12 13.5v3.5M8.5 20.5h7M9.5 17h5l.6 3.5H8.9z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6.5h8.5M16.5 6.5H20M4 12h3M11 12h9M4 17.5h10.5M18.5 17.5H20"/><circle cx="14.5" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16.5" cy="17.5" r="2"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="17" rx="2.5"/><path d="M7.5 3.5v17M16.5 3.5v17M3 8.5h4.5M3 15.5h4.5M16.5 8.5H21M16.5 15.5H21M7.5 12h9"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M8.5 2.8v1.4M3.3 8H2M4.8 4.3l1 1M12.2 4.3l-1 1"/><path d="M5.6 10.9A3.5 3.5 0 1 1 11.6 7.6"/><path d="M8.8 20.5h8.4a3.8 3.8 0 0 0 .5-7.6 5.3 5.3 0 0 0-10.1 1.3 3.2 3.2 0 0 0 1.2 6.3z"/></symbol>
+  <symbol id="i-news" viewBox="0 0 24 24"><path d="M4 4.5h12.5v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M16.5 8.5H20v10a2 2 0 0 1-3.5 1.3M7.5 8.5h5.5M7.5 12h5.5M7.5 15.5h3.5"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13.5 2.5 4.5 13.5h6.5l-1 8 9-11h-6.5z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5v-3a4 4 0 0 1 8 0v3M12 14.5v2.5"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z"/><path d="M18.5 14.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="12.5" rx="2.5"/><path d="M8.5 21h7M8 2.5l4 3 4-3"/></symbol>
+  <symbol id="i-clap" viewBox="0 0 24 24"><path d="M4 10.5h16v8.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M4 10.5 3.4 7.2a1 1 0 0 1 .8-1.2l13.6-2.4a1 1 0 0 1 1.2.8l.4 2.3L4 10.5"/><path d="M8.3 5.3l2.2 3.4M13.3 4.4l2.2 3.4"/></symbol>
+</svg>
 
 <!-- navegação -->
 <header class="nav" id="nav">
@@ -315,7 +351,7 @@
       <a class="btn btn-ghost" href="#recursos">Ver recursos</a>
     </div>
     <div class="chips rv d3">
-      <span class="chip">🔥 Fire TV</span><span class="chip">🤖 TV Box Android</span><span class="chip">📺 TV LG webOS</span>
+      <span class="chip c-fire" aria-label="Amazon Fire TV"><svg class="brand fire" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.196 15.12c.265.337-.294 1.73-.542 2.353-.077.19.085.266.257.123 1.106-.926 1.39-2.867 1.166-3.149-.226-.277-2.16-.516-3.341.314-.183.127-.151.304.05.279.665-.08 2.147-.257 2.41.08m-.858.981c-2.064 1.523-5.056 2.333-7.632 2.333-3.611 0-6.862-1.334-9.322-3.555-.194-.176-.02-.414.21-.28 2.655 1.545 5.939 2.477 9.328 2.477 2.287 0 4.803-.476 7.115-1.458.348-.147.642.231.3.483m2.034-3.155a.388.388 0 0 1-.201-.04c-.041-.026-.087-.1-.133-.225l-1.734-4.355a1.79 1.79 0 0 0-.046-.117.266.266 0 0 1-.023-.108c0-.084.049-.128.146-.128h.58c.098 0 .165.014.205.04.04.026.082.102.127.226l1.344 3.823 1.343-3.823c.046-.124.089-.2.128-.226a.402.402 0 0 1 .205-.04h.54c.1 0 .148.044.148.128a.3.3 0 0 1-.025.108c-.016.04-.032.078-.044.117l-1.727 4.355c-.045.124-.09.199-.132.225a.388.388 0 0 1-.201.04zm-3.644.068c-.929 0-1.392-.463-1.392-1.392V8.739h-.706c-.13 0-.197-.066-.197-.196v-.246a.22.22 0 0 1 .045-.147c.03-.031.086-.055.171-.067l.717-.09.127-1.215c.013-.13.082-.196.207-.196h.41c.13 0 .196.066.196.196v1.196h1.276c.13 0 .195.065.195.197v.372c0 .13-.064.196-.195.196h-1.276v2.834c0 .243.055.411.162.51.108.098.293.147.555.147.124 0 .277-.016.46-.049.099-.02.164-.03.197-.03.052 0 .088.014.108.044.02.03.029.077.029.142v.266a.366.366 0 0 1-.04.19c-.026.043-.078.078-.157.103a3.018 3.018 0 0 1-.892.118m-4.665-2.976c.006-.052.011-.137.011-.255 0-.399-.094-.698-.28-.901-.186-.204-.46-.306-.818-.306-.412 0-.732.123-.962.369-.228.245-.36.61-.392 1.093zm-.942 3.07c-.803 0-1.411-.222-1.824-.667-.412-.444-.616-1.102-.616-1.972 0-.83.204-1.475.616-1.937.413-.46.988-.691 1.728-.691.62 0 1.098.176 1.432.524.332.351.5.846.5 1.487 0 .21-.017.422-.05.638-.014.077-.034.13-.064.156-.029.027-.077.04-.142.04h-3.08c.013.563.154.977.418 1.245.265.268.674.403 1.23.403.196 0 .385-.014.564-.04a5.04 5.04 0 0 0 .682-.166l.117-.035a.284.284 0 0 1 .09-.016c.085 0 .125.06.125.177v.276c0 .085-.012.144-.037.18a.441.441 0 0 1-.167.114 3.38 3.38 0 0 1-.701.205 4.236 4.236 0 0 1-.82.079m-5.424-.147c-.13 0-.195-.066-.195-.197v-4.58c0-.13.064-.195.195-.195h.432c.064 0 .116.012.153.039.036.025.06.076.072.146l.07.55c.176-.19.343-.34.499-.452a1.725 1.725 0 0 1 1.02-.323c.079 0 .158.003.235.01.112.014.168.072.168.176v.53c0 .117-.058.177-.178.177-.058 0-.114-.004-.17-.01a1.638 1.638 0 0 0-.18-.01c-.524 0-.973.157-1.346.47v3.472c0 .131-.066.197-.195.197zm-2.249 0c-.13 0-.196-.066-.196-.197v-4.58c0-.13.066-.195.196-.195h.579c.13 0 .195.064.195.195v4.58c0 .131-.065.197-.195.197zm.295-5.856c-.19 0-.339-.054-.447-.16a.581.581 0 0 1-.161-.428c0-.176.054-.318.16-.426.11-.109.257-.163.448-.163.189 0 .337.054.446.163.107.108.16.25.16.426a.581.581 0 0 1-.16.427.608.608 0 0 1-.446.161m-3.625 5.856c-.132 0-.197-.066-.197-.197v-4.01H.195c-.13 0-.195-.066-.195-.197v-.245c0-.065.014-.114.043-.147.03-.033.088-.055.173-.07l.705-.087v-.804c0-1.091.523-1.638 1.57-1.638.248 0 .51.036.784.109.072.019.122.047.152.088.029.038.044.107.044.205v.255c0 .124-.048.186-.148.186-.058 0-.14-.01-.248-.029-.11-.02-.23-.03-.369-.03-.3 0-.51.057-.633.172-.121.115-.181.303-.181.564v.903h1.324c.131 0 .197.064.197.195v.373c0 .13-.066.197-.197.197H1.892v4.01c0 .131-.065.197-.196.197Z"/></svg></span><span class="chip"><span class="c-android"><svg class="brand " viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4395 5.5586c-.675 1.1664-1.352 2.3318-2.0274 3.498-.0366-.0155-.0742-.0286-.1113-.043-1.8249-.6957-3.484-.8-4.42-.787-1.8551.0185-3.3544.4643-4.2597.8203-.084-.1494-1.7526-3.021-2.0215-3.4864a1.1451 1.1451 0 0 0-.1406-.1914c-.3312-.364-.9054-.4859-1.379-.203-.475.282-.7136.9361-.3886 1.5019 1.9466 3.3696-.0966-.2158 1.9473 3.3593.0172.031-.4946.2642-1.3926 1.0177C2.8987 12.176.452 14.772 0 18.9902h24c-.119-1.1108-.3686-2.099-.7461-3.0683-.7438-1.9118-1.8435-3.2928-2.7402-4.1836a12.1048 12.1048 0 0 0-2.1309-1.6875c.6594-1.122 1.312-2.2559 1.9649-3.3848.2077-.3615.1886-.7956-.0079-1.1191a1.1001 1.1001 0 0 0-.8515-.5332c-.5225-.0536-.9392.3128-1.0488.5449zm-.0391 8.461c.3944.5926.324 1.3306-.1563 1.6503-.4799.3197-1.188.0985-1.582-.4941-.3944-.5927-.324-1.3307.1563-1.6504.4727-.315 1.1812-.1086 1.582.4941zM7.207 13.5273c.4803.3197.5506 1.0577.1563 1.6504-.394.5926-1.1038.8138-1.584.4941-.48-.3197-.5503-1.0577-.1563-1.6504.4008-.6021 1.1087-.8106 1.584-.4941z"/></svg></span>TV Box Android</span><span class="chip"><span class="c-lg"><svg class="brand " viewBox="0 0 24 24" aria-hidden="true"><path d="M14.522 14.078h3.27v1.33h-4.847v-6.83h1.577v5.5zm6.74-1.274h1.284v1.195c-.236.09-.698.18-1.137.18-1.42 0-1.893-.721-1.893-2.186 0-1.398.45-2.221 1.869-2.221.791 0 1.24.248 1.612.722l.982-.903c-.6-.855-1.646-1.114-2.629-1.114-2.208 0-3.368 1.205-3.368 3.504 0 2.288 1.047 3.528 3.358 3.528 1.06 0 2.096-.27 2.66-.665V11.53h-2.739v1.274zM5.291 6.709a5.29 5.29 0 1 1 0 10.582 5.291 5.291 0 1 1 0-10.582m3.16 8.457a4.445 4.445 0 0 0 1.31-3.161v-.242l-.22.001H6.596v.494h2.662l-.001.015a3.985 3.985 0 0 1-3.965 3.708 3.95 3.95 0 0 1-2.811-1.165 3.952 3.952 0 0 1-1.164-2.811c0-1.061.414-2.059 1.164-2.81a3.951 3.951 0 0 1 2.81-1.164l.252.003v-.495l-.251-.003a4.475 4.475 0 0 0-4.47 4.469c0 1.194.465 2.316 1.309 3.161a4.444 4.444 0 0 0 3.16 1.31 4.444 4.444 0 0 0 3.162-1.31m-2.91-1.297V9.644H5.04v4.72h1.556v-.495H5.543zm-1.265-3.552a.676.676 0 1 0-.675.674.676.676 0 0 0 .675-.674"/></svg></span>LG webOS</span>
     </div>
 
     <div class="stage">
@@ -398,19 +434,32 @@
   </div>
 </section>
 
-<!-- orb -->
+<!-- fontes de dados -->
 <section class="pad" style="padding-top:20px">
   <div class="wrap">
     <div class="head">
-      <span class="eyebrow rv">Um lugar só</span>
-      <h2 class="silver rv d1">Tudo gira em torno da sua TV</h2>
-      <p class="rv d2">Filmes, esportes, notícias e clima chegam sozinhos na tela inicial. Você só escolhe o que assistir.</p>
+      <span class="eyebrow rv">Sempre atualizado</span>
+      <h2 class="silver rv d1">Chega tudo sozinho na sua TV</h2>
+      <p class="rv d2">O Lisinho busca filmes, jogos, notícias e o clima em fontes confiáveis e atualiza a tela inicial sozinho. Você só escolhe o que assistir.</p>
     </div>
-    <div class="card orbwrap rv" aria-hidden="true">
-      <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
-      <div class="orbit"><span>🎬</span><span>⚽</span><span>📰</span><span>🌦️</span></div>
-      <div class="orb"></div>
-      <div class="tv-ico">lisinho.</div>
+    <div class="flow">
+      <div class="col l">
+        <article class="card src rv"><span class="si"><svg class="ico" aria-hidden="true"><use href="#i-film"/></svg></span><div><h3>Filmes e séries</h3><p class="mut">Em alta na semana e nos cinemas, com nota e onde assistir. Via TMDB.</p><span class="when">Atualiza a cada 6 horas</span></div></article>
+        <article class="card src rv d1"><span class="si"><svg class="ico" aria-hidden="true"><use href="#i-trophy"/></svg></span><div><h3>Futebol e NBA</h3><p class="mut">Jogos, horários, placares e campanha dos times. Via ESPN.</p><span class="when">A cada 2 min durante os jogos</span></div></article>
+      </div>
+      <div class="center rv">
+        <div class="stage">
+          <div class="halo"></div>
+          <div class="tv">
+            <div class="bezel"><div class="screen"><img src="screenshots/firetv-home.jpg" alt="Tela inicial reunindo clima, filmes e apps" loading="lazy" width="1600" height="900"></div></div>
+            <div class="stand"></div>
+          </div>
+        </div>
+      </div>
+      <div class="col r">
+        <article class="card src rv"><span class="si"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg></span><div><h3>Clima</h3><p class="mut">Agora e nos próximos dias, com chance de chuva. Via Open-Meteo.</p><span class="when">Atualiza a cada 30 minutos</span></div></article>
+        <article class="card src rv d1"><span class="si"><svg class="ico" aria-hidden="true"><use href="#i-news"/></svg></span><div><h3>Notícias</h3><p class="mut">As manchetes do g1 passando no rodapé da tela.</p><span class="when">Atualiza a cada 20 minutos</span></div></article>
+      </div>
     </div>
   </div>
 </section>
@@ -425,11 +474,11 @@
     </div>
     <div class="sticky-sec">
       <div class="steps">
-        <div class="step" data-i="0"><span class="ic">🏠</span><div><h3>Abriu, está tudo ali</h3><p>Relógio, clima e o destaque da semana no topo. Seus apps favoritos logo abaixo.</p><img class="mobile-shot" src="screenshots/firetv-home.jpg" alt="" loading="lazy"></div></div>
-        <div class="step" data-i="1"><span class="ic">🔥</span><div><h3>O que todo mundo está vendo</h3><p>Fileiras de pôsteres com nota, em alta na semana e nos cinemas.</p><img class="mobile-shot" src="screenshots/firetv-posters.jpg" alt="" loading="lazy"></div></div>
-        <div class="step" data-i="2"><span class="ic">🎬</span><div><h3>Um clique e está passando</h3><p>A tela de detalhes mostra tudo sobre o título e abre no seu app de IPTV.</p><img class="mobile-shot" src="screenshots/firetv-detalhe.jpg" alt="" loading="lazy"></div></div>
-        <div class="step" data-i="3"><span class="ic">⚽</span><div><h3>Jogos de hoje e de amanhã</h3><p>Futebol e NBA em cartões grandes, com placar e horário.</p><img class="mobile-shot" src="screenshots/firetv-esportes.jpg" alt="" loading="lazy"></div></div>
-        <div class="step" data-i="4"><span class="ic">⚙️</span><div><h3>Opções fora do caminho</h3><p>Liberar memória, ajustes e apps ocultos ficam no fim da lista, à mão quando precisar.</p><img class="mobile-shot" src="screenshots/firetv-apps.jpg" alt="" loading="lazy"></div></div>
+        <div class="step" data-i="0"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg></span><div><h3>Abriu, está tudo ali</h3><p>Relógio, clima e o destaque da semana no topo. Seus apps favoritos logo abaixo.</p><img class="mobile-shot" src="screenshots/firetv-home.jpg" alt="" loading="lazy"></div></div>
+        <div class="step" data-i="1"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-flame"/></svg></span><div><h3>O que todo mundo está vendo</h3><p>Fileiras de pôsteres com nota, em alta na semana e nos cinemas.</p><img class="mobile-shot" src="screenshots/firetv-posters.jpg" alt="" loading="lazy"></div></div>
+        <div class="step" data-i="2"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg></span><div><h3>Um clique e está passando</h3><p>A tela de detalhes mostra tudo sobre o título e abre no seu app de IPTV.</p><img class="mobile-shot" src="screenshots/firetv-detalhe.jpg" alt="" loading="lazy"></div></div>
+        <div class="step" data-i="3"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-trophy"/></svg></span><div><h3>Jogos de hoje e de amanhã</h3><p>Futebol e NBA em cartões grandes, com placar e horário.</p><img class="mobile-shot" src="screenshots/firetv-esportes.jpg" alt="" loading="lazy"></div></div>
+        <div class="step" data-i="4"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-sliders"/></svg></span><div><h3>Opções fora do caminho</h3><p>Liberar memória, ajustes e apps ocultos ficam no fim da lista, à mão quando precisar.</p><img class="mobile-shot" src="screenshots/firetv-apps.jpg" alt="" loading="lazy"></div></div>
       </div>
       <div class="pin">
         <div class="stage" style="margin:0;width:100%">
@@ -461,21 +510,21 @@
     <div class="plats">
       <article class="card plat rv">
         <span class="tag">APK</span>
-        <div class="pi">🔥</div>
+        <div class="pi c-fire"><svg class="brand fire" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.196 15.12c.265.337-.294 1.73-.542 2.353-.077.19.085.266.257.123 1.106-.926 1.39-2.867 1.166-3.149-.226-.277-2.16-.516-3.341.314-.183.127-.151.304.05.279.665-.08 2.147-.257 2.41.08m-.858.981c-2.064 1.523-5.056 2.333-7.632 2.333-3.611 0-6.862-1.334-9.322-3.555-.194-.176-.02-.414.21-.28 2.655 1.545 5.939 2.477 9.328 2.477 2.287 0 4.803-.476 7.115-1.458.348-.147.642.231.3.483m2.034-3.155a.388.388 0 0 1-.201-.04c-.041-.026-.087-.1-.133-.225l-1.734-4.355a1.79 1.79 0 0 0-.046-.117.266.266 0 0 1-.023-.108c0-.084.049-.128.146-.128h.58c.098 0 .165.014.205.04.04.026.082.102.127.226l1.344 3.823 1.343-3.823c.046-.124.089-.2.128-.226a.402.402 0 0 1 .205-.04h.54c.1 0 .148.044.148.128a.3.3 0 0 1-.025.108c-.016.04-.032.078-.044.117l-1.727 4.355c-.045.124-.09.199-.132.225a.388.388 0 0 1-.201.04zm-3.644.068c-.929 0-1.392-.463-1.392-1.392V8.739h-.706c-.13 0-.197-.066-.197-.196v-.246a.22.22 0 0 1 .045-.147c.03-.031.086-.055.171-.067l.717-.09.127-1.215c.013-.13.082-.196.207-.196h.41c.13 0 .196.066.196.196v1.196h1.276c.13 0 .195.065.195.197v.372c0 .13-.064.196-.195.196h-1.276v2.834c0 .243.055.411.162.51.108.098.293.147.555.147.124 0 .277-.016.46-.049.099-.02.164-.03.197-.03.052 0 .088.014.108.044.02.03.029.077.029.142v.266a.366.366 0 0 1-.04.19c-.026.043-.078.078-.157.103a3.018 3.018 0 0 1-.892.118m-4.665-2.976c.006-.052.011-.137.011-.255 0-.399-.094-.698-.28-.901-.186-.204-.46-.306-.818-.306-.412 0-.732.123-.962.369-.228.245-.36.61-.392 1.093zm-.942 3.07c-.803 0-1.411-.222-1.824-.667-.412-.444-.616-1.102-.616-1.972 0-.83.204-1.475.616-1.937.413-.46.988-.691 1.728-.691.62 0 1.098.176 1.432.524.332.351.5.846.5 1.487 0 .21-.017.422-.05.638-.014.077-.034.13-.064.156-.029.027-.077.04-.142.04h-3.08c.013.563.154.977.418 1.245.265.268.674.403 1.23.403.196 0 .385-.014.564-.04a5.04 5.04 0 0 0 .682-.166l.117-.035a.284.284 0 0 1 .09-.016c.085 0 .125.06.125.177v.276c0 .085-.012.144-.037.18a.441.441 0 0 1-.167.114 3.38 3.38 0 0 1-.701.205 4.236 4.236 0 0 1-.82.079m-5.424-.147c-.13 0-.195-.066-.195-.197v-4.58c0-.13.064-.195.195-.195h.432c.064 0 .116.012.153.039.036.025.06.076.072.146l.07.55c.176-.19.343-.34.499-.452a1.725 1.725 0 0 1 1.02-.323c.079 0 .158.003.235.01.112.014.168.072.168.176v.53c0 .117-.058.177-.178.177-.058 0-.114-.004-.17-.01a1.638 1.638 0 0 0-.18-.01c-.524 0-.973.157-1.346.47v3.472c0 .131-.066.197-.195.197zm-2.249 0c-.13 0-.196-.066-.196-.197v-4.58c0-.13.066-.195.196-.195h.579c.13 0 .195.064.195.195v4.58c0 .131-.065.197-.195.197zm.295-5.856c-.19 0-.339-.054-.447-.16a.581.581 0 0 1-.161-.428c0-.176.054-.318.16-.426.11-.109.257-.163.448-.163.189 0 .337.054.446.163.107.108.16.25.16.426a.581.581 0 0 1-.16.427.608.608 0 0 1-.446.161m-3.625 5.856c-.132 0-.197-.066-.197-.197v-4.01H.195c-.13 0-.195-.066-.195-.197v-.245c0-.065.014-.114.043-.147.03-.033.088-.055.173-.07l.705-.087v-.804c0-1.091.523-1.638 1.57-1.638.248 0 .51.036.784.109.072.019.122.047.152.088.029.038.044.107.044.205v.255c0 .124-.048.186-.148.186-.058 0-.14-.01-.248-.029-.11-.02-.23-.03-.369-.03-.3 0-.51.057-.633.172-.121.115-.181.303-.181.564v.903h1.324c.131 0 .197.064.197.195v.373c0 .13-.066.197-.197.197H1.892v4.01c0 .131-.065.197-.196.197Z"/></svg></div>
         <h3>Amazon Fire TV</h3>
         <p class="mut" style="margin-top:8px;font-size:.95rem">Instala e já vira a tela inicial com um comando no PC, ou pela própria TV em três passos. De quebra, limpa a propaganda da Amazon.</p>
         <code>com.lisinho.fire</code>
       </article>
       <article class="card plat rv d1">
         <span class="tag">APK</span>
-        <div class="pi">🤖</div>
+        <div class="pi c-android"><svg class="brand " viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4395 5.5586c-.675 1.1664-1.352 2.3318-2.0274 3.498-.0366-.0155-.0742-.0286-.1113-.043-1.8249-.6957-3.484-.8-4.42-.787-1.8551.0185-3.3544.4643-4.2597.8203-.084-.1494-1.7526-3.021-2.0215-3.4864a1.1451 1.1451 0 0 0-.1406-.1914c-.3312-.364-.9054-.4859-1.379-.203-.475.282-.7136.9361-.3886 1.5019 1.9466 3.3696-.0966-.2158 1.9473 3.3593.0172.031-.4946.2642-1.3926 1.0177C2.8987 12.176.452 14.772 0 18.9902h24c-.119-1.1108-.3686-2.099-.7461-3.0683-.7438-1.9118-1.8435-3.2928-2.7402-4.1836a12.1048 12.1048 0 0 0-2.1309-1.6875c.6594-1.122 1.312-2.2559 1.9649-3.3848.2077-.3615.1886-.7956-.0079-1.1191a1.1001 1.1001 0 0 0-.8515-.5332c-.5225-.0536-.9392.3128-1.0488.5449zm-.0391 8.461c.3944.5926.324 1.3306-.1563 1.6503-.4799.3197-1.188.0985-1.582-.4941-.3944-.5927-.324-1.3307.1563-1.6504.4727-.315 1.1812-.1086 1.582.4941zM7.207 13.5273c.4803.3197.5506 1.0577.1563 1.6504-.394.5926-1.1038.8138-1.584.4941-.48-.3197-.5503-1.0577-.1563-1.6504.4008-.6021 1.1087-.8106 1.584-.4941z"/></svg></div>
         <h3>TV Box Android</h3>
         <p class="mut" style="margin-top:8px;font-size:.95rem">Vira a tela inicial do aparelho. É só escolher o Lisinho quando o Android perguntar.</p>
         <code>com.lisinho.launcher</code>
       </article>
       <article class="card plat rv d2">
         <span class="tag">IPK</span>
-        <div class="pi">📺</div>
+        <div class="pi lg c-lg"><svg class="brand " viewBox="0 0 24 24" aria-hidden="true"><path d="M14.522 14.078h3.27v1.33h-4.847v-6.83h1.577v5.5zm6.74-1.274h1.284v1.195c-.236.09-.698.18-1.137.18-1.42 0-1.893-.721-1.893-2.186 0-1.398.45-2.221 1.869-2.221.791 0 1.24.248 1.612.722l.982-.903c-.6-.855-1.646-1.114-2.629-1.114-2.208 0-3.368 1.205-3.368 3.504 0 2.288 1.047 3.528 3.358 3.528 1.06 0 2.096-.27 2.66-.665V11.53h-2.739v1.274zM5.291 6.709a5.29 5.29 0 1 1 0 10.582 5.291 5.291 0 1 1 0-10.582m3.16 8.457a4.445 4.445 0 0 0 1.31-3.161v-.242l-.22.001H6.596v.494h2.662l-.001.015a3.985 3.985 0 0 1-3.965 3.708 3.95 3.95 0 0 1-2.811-1.165 3.952 3.952 0 0 1-1.164-2.811c0-1.061.414-2.059 1.164-2.81a3.951 3.951 0 0 1 2.81-1.164l.252.003v-.495l-.251-.003a4.475 4.475 0 0 0-4.47 4.469c0 1.194.465 2.316 1.309 3.161a4.444 4.444 0 0 0 3.16 1.31 4.444 4.444 0 0 0 3.162-1.31m-2.91-1.297V9.644H5.04v4.72h1.556v-.495H5.543zm-1.265-3.552a.676.676 0 1 0-.675.674.676.676 0 0 0 .675-.674"/></svg></div>
         <h3>TV LG (webOS)</h3>
         <p class="mut" style="margin-top:8px;font-size:.95rem">App web que pode virar a tela inicial com o Homebrew Channel e o Home Chooser.</p>
         <code>com.lisinho.lg</code>
@@ -510,16 +559,16 @@
       <h2 class="silver rv d1">Leve até no aparelho mais simples</h2>
       <p class="lead rv d2">Nada de framework pesado: o launcher é compilado direto com as ferramentas do Android, abre rápido e ainda ajuda a liberar memória.</p>
       <div class="perks">
-        <div class="perk rv"><div class="pi">⚡</div><h3>Leve e rápido</h3><p>Compilado sem Gradle e sem bibliotecas extras. Abre na hora, até em TV Box simples.</p></div>
-        <div class="perk rv d1"><div class="pi">🔒</div><h3>Sua chave, sua TV</h3><p>A chave do TMDB não fica no código: você cola pelo celular, numa página da sua rede local.</p></div>
-        <div class="perk rv d2"><div class="pi">🧹</div><h3>Sem bagunça</h3><p>Esconda os apps que não usa e, no Fire TV, desative o que a Amazon instala de fábrica.</p></div>
-        <div class="perk rv d3"><div class="pi">📰</div><h3>Sempre por dentro</h3><p>As manchetes do g1 passam na parte de baixo da tela, sem atrapalhar.</p></div>
+        <div class="perk rv"><div class="pi"><svg class="ico" aria-hidden="true"><use href="#i-zap"/></svg></div><h3>Leve e rápido</h3><p>Compilado sem Gradle e sem bibliotecas extras. Abre na hora, até em TV Box simples.</p></div>
+        <div class="perk rv d1"><div class="pi"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg></div><h3>Sua chave, sua TV</h3><p>A chave do TMDB não fica no código: você cola pelo celular, numa página da sua rede local.</p></div>
+        <div class="perk rv d2"><div class="pi"><svg class="ico" aria-hidden="true"><use href="#i-sparkle"/></svg></div><h3>Sem bagunça</h3><p>Esconda os apps que não usa e, no Fire TV, desative o que a Amazon instala de fábrica.</p></div>
+        <div class="perk rv d3"><div class="pi"><svg class="ico" aria-hidden="true"><use href="#i-news"/></svg></div><h3>Sempre por dentro</h3><p>As manchetes do g1 passam na parte de baixo da tela, sem atrapalhar.</p></div>
       </div>
     </div>
     <div class="glass" aria-hidden="true">
-      <div class="shape s1"><span>📺</span></div>
-      <div class="shape s2"><span>⚽</span></div>
-      <div class="shape s3"><span>🍿</span></div>
+      <div class="shape s1"><span><svg aria-hidden="true"><use href="#i-tv"/></svg></span></div>
+      <div class="shape s2"><span><svg aria-hidden="true"><use href="#i-trophy"/></svg></span></div>
+      <div class="shape s3"><span><svg aria-hidden="true"><use href="#i-clap"/></svg></span></div>
       <div class="shape s4"></div>
     </div>
   </div>
@@ -576,7 +625,7 @@
     </div>
     <div class="fbot">
       <span>Feito por <a href="https://github.com/littlerogger">littlerogger</a></span>
-      <span>Para a TV lá de casa 🛋️</span>
+      <span>Para a TV lá de casa</span>
     </div>
   </div>
 </footer>

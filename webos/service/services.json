@@ -1,0 +1,10 @@
+{
+  "id": "com.lisinho.lg.service",
+  "description": "Serviço do Lisinho",
+  "services": [
+    {
+      "name": "com.lisinho.lg.service",
+      "description": "Busca de dados e recebimento da chave pelo celular"
+    }
+  ]
+}

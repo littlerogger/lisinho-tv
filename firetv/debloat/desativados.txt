@@ -1,0 +1,17 @@
+﻿com.amazon.kso.blackbird
+com.amazon.sneakpeek
+com.amazon.hybridadidservice
+com.amazon.shoptv.client
+com.amazon.shoptv.firetv.client
+com.amazon.minitv.android.app
+com.amazon.tv.acr
+com.amazon.device.telemetry.emitter
+com.amazon.wirelessmetrics.service
+com.amazon.logan
+com.amazon.bueller.photos
+com.amazon.storm.lightning.tutorial
+com.amazon.tmm.tutorial
+com.amazon.tv.releasenotes
+com.android.protips
+com.android.printservice.recommendation
+com.android.traceur

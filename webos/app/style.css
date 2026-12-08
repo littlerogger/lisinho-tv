@@ -1,0 +1,155 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0b0f17; color: #eceff4;
+  font-family: "LG Smart UI", "Roboto", "Segoe UI", sans-serif; }
+.hidden { display: none !important; }
+
+/* ---------- fundo (arte em alta) ---------- */
+#hero { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+#heroImg { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-size: cover; background-position: center top;
+  opacity: 0; transition: opacity .9s; }
+#heroImg.on { opacity: .55; }
+#heroShade { position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(90deg, #0b0f17 0%, rgba(11,15,23,.75) 40%, rgba(11,15,23,.1) 100%),
+              linear-gradient(0deg, #0b0f17 35%, rgba(11,15,23,0) 75%); }
+
+#main { position: absolute; left: 0; top: 0; width: 1920px; height: 1030px; overflow: hidden; }
+#scroller { transition: transform .35s ease; }
+
+header { display: flex; justify-content: space-between; align-items: flex-start; padding: 40px 72px 0; position: relative; }
+#clock { font-size: 72px; font-weight: 300; line-height: 1; letter-spacing: 1px; }
+#date { font-size: 24px; color: #9aa4b6; margin-top: 8px; }
+#weather { display: flex; background: rgba(20,27,40,.72); border-radius: 18px; padding: 16px 22px; }
+.wNow { display: flex; align-items: center; padding-right: 18px; border-right: 1px solid #2a3850; }
+.wNow .ic { font-size: 50px; }
+.wNow .t { font-size: 46px; font-weight: 600; }
+.wNow .d { font-size: 17px; color: #9aa4b6; }
+.wDay { text-align: center; min-width: 74px; font-size: 17px; color: #9aa4b6; }
+.wDay .ic { font-size: 28px; margin: 2px 0; }
+.wDay b { color: #eceff4; font-weight: 600; }
+.wDay .r { color: #4fc3f7; font-size: 15px; }
+
+#heroText { position: relative; padding: 30px 72px 0; height: 330px; max-width: 1000px; }
+.tag { color: #4fc3f7; font-size: 18px; font-weight: 700; letter-spacing: 2px; }
+#heroTitle { font-size: 58px; font-weight: 700; margin: 10px 0 12px; line-height: 1.05;
+  text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+#heroOverview { font-size: 22px; line-height: 1.45; color: #c8cfdb; display: -webkit-box; -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------- fileiras ---------- */
+.row { position: relative; margin: 0 0 30px; }
+.row h2 { font-size: 26px; font-weight: 600; padding: 0 72px 12px; color: #dfe5ee; }
+.row h2 small { font-size: 18px; color: #7d889b; font-weight: 400; margin-left: 12px; }
+.track { display: flex; padding: 10px 72px 18px; transition: transform .3s ease; }
+.empty { font-size: 20px; color: #7d889b; padding: 6px 72px 18px; }
+
+.f { flex: none; border-radius: 14px; outline: none; transition: transform .18s, box-shadow .18s; cursor: pointer; }
+.f.focus { transform: scale(1.08); box-shadow: 0 0 0 4px #fff, 0 14px 34px rgba(0,0,0,.6); z-index: 2; }
+
+.pill { padding: 14px 28px; background: rgba(28,36,51,.85); font-size: 22px; border-radius: 40px; }
+.pill.focus { background: #eceff4; color: #0b0f17; box-shadow: none; transform: scale(1.06); }
+
+.app { width: 150px; height: 150px; display: flex; align-items: center; justify-content: center; text-align: center;
+  font-size: 20px; font-weight: 700; padding: 14px; background: #1c2433; overflow: hidden; position: relative; }
+/* ícones preenchem o quadradinho arredondado, estilo grade de apps */
+.app img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.app .an { position: absolute; bottom: 0; left: 0; right: 0; padding: 18px 6px 8px; font-size: 16px; font-weight: 600;
+  opacity: 0; transition: opacity .15s; text-shadow: 0 1px 4px rgba(0,0,0,.9);
+  background: linear-gradient(0deg, rgba(0,0,0,.75), rgba(0,0,0,0)); }
+.app.focus .an { opacity: 1; }
+.app.hasIcon { padding: 0; background: #0f1520; }
+.app.grabbed { box-shadow: 0 0 0 5px #4fc3f7, 0 18px 44px rgba(0,0,0,.75); transform: scale(1.12); z-index: 4; }
+
+/* menu discreto no topo (Ajustes / Atualizar / TV ao vivo) */
+#topRight { display: flex; align-items: center; }
+#topActions { display: flex; align-items: center; margin-right: 18px; }
+.act { display: flex; align-items: center; margin-left: 10px; padding: 9px 16px; white-space: nowrap;
+  background: rgba(28,36,51,.55); border-radius: 30px; font-size: 18px; color: #c8cfdb; }
+.act .ai { font-size: 20px; margin-right: 8px; }
+.act.focus { background: #eceff4; color: #0b0f17; box-shadow: none; transform: scale(1.05); }
+
+/* faixa de ajuda do modo organizar */
+#orgHint { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 16;
+  background: rgba(79,195,247,.96); color: #0b0f17; font-size: 20px; font-weight: 600;
+  padding: 12px 28px; border-radius: 30px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+#orgHint b { font-weight: 800; }
+
+.poster { width: 200px; height: 300px; background: #1c2433 center/cover no-repeat; position: relative; overflow: hidden; }
+.poster .rt { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,.7); font-size: 16px;
+  padding: 3px 9px; border-radius: 8px; color: #ffd54f; }
+
+.match { width: 340px; height: 140px; background: rgba(28,36,51,.92); padding: 14px 18px; display: flex;
+  flex-direction: column; justify-content: space-between; }
+.mHead { display: flex; justify-content: space-between; font-size: 15px; color: #8a94a6; }
+.mHead .live { color: #ff5252; font-weight: 700; }
+.team { display: flex; align-items: center; font-size: 21px; }
+.team img { width: 30px; height: 30px; object-fit: contain; }
+.team .nm { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team .rec { font-size: 15px; color: #7d889b; }
+.team .sc { font-weight: 700; font-size: 24px; min-width: 34px; text-align: right; }
+.team.lose { opacity: .45; }
+
+/* ---------- notícias ---------- */
+#news { position: absolute; left: 0; bottom: 0; width: 1920px; height: 50px; background: rgba(8,11,17,.95);
+  display: flex; align-items: center; overflow: hidden; border-top: 1px solid #1c2433; z-index: 5; }
+.newsTag { background: #c4170c; color: #fff; font-weight: 800; padding: 0 18px; height: 50px; line-height: 50px;
+  font-size: 20px; flex: none; }
+#newsText { white-space: nowrap; font-size: 21px; color: #c8cfdb; padding-left: 24px; transition: opacity .5s; }
+
+/* ---------- detalhe ---------- */
+#detail { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 20; background: #0b0f17; animation: fade .25s; }
+@keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+#detail .bd { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-size: cover; background-position: center top; }
+#detail .sh { position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(90deg, rgba(11,15,23,.97) 0%, rgba(11,15,23,.85) 45%, rgba(11,15,23,.15) 100%),
+              linear-gradient(0deg, rgba(11,15,23,.95) 0%, rgba(11,15,23,0) 50%); }
+#detail .in { position: absolute; left: 90px; top: 110px; right: 90px; display: flex; }
+#detail .ps { width: 330px; height: 495px; border-radius: 16px; background: #1c2433 center/cover;
+  box-shadow: 0 20px 50px rgba(0,0,0,.7); flex: none; }
+#detail .tx { max-width: 1000px; }
+#detail h1 { font-size: 64px; line-height: 1.05; margin: 12px 0 14px; }
+#detail .meta { font-size: 24px; color: #c8cfdb; }
+#detail .meta .st { color: #ffd54f; }
+#detail .ov { font-size: 24px; line-height: 1.5; color: #c8cfdb; margin: 22px 0; display: -webkit-box;
+  -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+#detail .wl { font-size: 17px; letter-spacing: 2px; color: #8a94a6; font-weight: 700; margin-bottom: 10px; }
+.provs { display: flex; flex-wrap: wrap; min-height: 52px; font-size: 20px; color: #8a94a6; }
+.prov { display: flex; align-items: center; background: rgba(28,36,51,.9); padding: 7px 16px 7px 7px;
+  border-radius: 12px; color: #eceff4; }
+.prov img { width: 38px; height: 38px; border-radius: 8px; }
+.btns { display: flex; margin-top: 30px; }
+.btn { padding: 18px 36px; font-size: 24px; font-weight: 600; background: rgba(28,36,51,.9); border-radius: 12px; }
+.btn.focus { background: #eceff4; color: #0b0f17; transform: scale(1.06); box-shadow: none; }
+#detail .hint { position: absolute; left: 90px; bottom: 50px; font-size: 20px; color: #8a94a6; }
+
+/* ---------- ajustes ---------- */
+#settings { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 30; background: rgba(5,8,12,.88); display: flex;
+  align-items: center; justify-content: center; }
+.panel { width: 1400px; background: #141b28; border-radius: 22px; padding: 44px 52px; box-shadow: 0 30px 80px #000; }
+.panel h1 { font-size: 40px; margin-bottom: 26px; }
+.panel label { display: block; font-size: 19px; color: #8a94a6; margin: 16px 0 8px; }
+.panel input { width: 100%; font-size: 24px; padding: 14px 18px; border-radius: 12px; border: 2px solid #2a3850;
+  background: #1c2433; color: #eceff4; outline: none; }
+.panel input.focus { border-color: #fff; transform: none; box-shadow: none; }
+.checks { display: flex; flex-wrap: wrap; margin-top: 22px; }
+.chk { padding: 12px 22px; font-size: 21px; background: #1c2433; border-radius: 30px; }
+.chk.on::before { content: "✓ "; color: #4fc3f7; }
+.chk.off { opacity: .5; }
+.chk.focus { background: #eceff4; color: #0b0f17; opacity: 1; transform: scale(1.05); box-shadow: none; }
+.panel .btns { margin-top: 34px; }
+.recv { margin-top: 22px; font-size: 22px; line-height: 1.5; background: #0f1520; border-radius: 14px; padding: 18px 22px; }
+.recv b { color: #4fc3f7; font-size: 28px; }
+
+#toast { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 40;
+  background: rgba(236,239,244,.96); color: #0b0f17; font-size: 24px; padding: 16px 30px; border-radius: 14px;
+  max-width: 1400px; text-align: center; }
+
+/* espaçamentos (o Chrome 79 da webOS 6 não tem "gap" em flexbox) */
+#weather > * + * { margin-left: 14px; }
+.wNow > * + * { margin-left: 12px; }
+.track > * + * { margin-left: 22px; }
+.team > * + * { margin-left: 10px; }
+.prov > * + * { margin-left: 10px; }
+.provs > * { margin: 0 12px 12px 0; }
+.btns > * + * { margin-left: 18px; }
+.checks > * { margin: 0 12px 12px 0; }
+#detail .in > * + * { margin-left: 56px; }

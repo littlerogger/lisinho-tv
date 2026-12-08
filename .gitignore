@@ -1,0 +1,9 @@
+# Saída de compilação
+build/
+*.apk
+*.idsig
+*.ipk
+
+# Chave de assinatura — NUNCA enviar
+*.keystore
+*.jks

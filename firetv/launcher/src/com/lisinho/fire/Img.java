@@ -1,0 +1,113 @@
+package com.lisinho.fire;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.LruCache;
+import android.widget.ImageView;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.math.BigInteger;
+import java.security.MessageDigest;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Carregador de imagens com cache em memória (LRU) e em disco. */
+final class Img {
+    private Img() { }
+
+    private static final ExecutorService POOL = Executors.newFixedThreadPool(3);
+    private static final Handler UI = new Handler(Looper.getMainLooper());
+    private static final long DISK_LIMIT = 80L * 1024 * 1024;
+    private static final LruCache<String, Bitmap> MEM =
+            new LruCache<String, Bitmap>((int) (Runtime.getRuntime().maxMemory() / 6)) {
+                @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
+            };
+    private static File dir;
+
+    static void init(Context c) {
+        dir = new File(c.getCacheDir(), "img");
+        dir.mkdirs();
+        POOL.execute(Img::trimDisk);
+    }
+
+    /** Carrega a imagem em iv, reduzida para ~w x h px. alpha=false usa RGB_565 (metade da memória). */
+    static void load(final ImageView iv, final String url, final int w, final int h, final boolean alpha) {
+        iv.setTag(url);
+        if (url == null || url.isEmpty()) {
+            iv.setImageDrawable(null);
+            return;
+        }
+        final String key = url + "#" + w;
+        Bitmap cached = MEM.get(key);
+        if (cached != null) {
+            iv.setImageBitmap(cached);
+            iv.setAlpha(1f);
+            return;
+        }
+        iv.setImageDrawable(null);
+        POOL.execute(() -> {
+            Bitmap bm = decode(url, w, h, alpha);
+            if (bm == null) return;
+            MEM.put(key, bm);
+            UI.post(() -> {
+                if (!url.equals(iv.getTag())) return;
+                iv.setAlpha(0f);
+                iv.setImageBitmap(bm);
+                iv.animate().alpha(1f).setDuration(220).start();
+            });
+        });
+    }
+
+    private static Bitmap decode(String url, int w, int h, boolean alpha) {
+        try {
+            File f = new File(dir, md5(url));
+            if (!f.exists()) {
+                byte[] data = Net.bytes(url, null);
+                File tmp = new File(dir, f.getName() + ".tmp");
+                try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(data); }
+                //noinspection ResultOfMethodCallIgnored
+                tmp.renameTo(f);
+            } else {
+                //noinspection ResultOfMethodCallIgnored
+                f.setLastModified(System.currentTimeMillis());
+            }
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getPath(), o);
+            int s = 1;
+            while (o.outWidth / (s * 2) >= w && o.outHeight / (s * 2) >= h) s *= 2;
+            BitmapFactory.Options d = new BitmapFactory.Options();
+            d.inSampleSize = s;
+            d.inPreferredConfig = alpha ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
+            return BitmapFactory.decodeFile(f.getPath(), d);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static void trimDisk() {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        long total = 0;
+        for (File f : files) total += f.length();
+        if (total <= DISK_LIMIT) return;
+        Arrays.sort(files, Comparator.comparingLong(File::lastModified));
+        for (File f : files) {
+            if (total <= DISK_LIMIT * 3 / 4) break;
+            total -= f.length();
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        }
+    }
+
+    private static String md5(String s) throws Exception {
+        byte[] d = MessageDigest.getInstance("MD5").digest(s.getBytes("UTF-8"));
+        return String.format("%032x", new BigInteger(1, d));
+    }
+}

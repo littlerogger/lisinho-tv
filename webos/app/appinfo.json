@@ -1,0 +1,15 @@
+{
+  "id": "com.lisinho.lg",
+  "version": "1.0.2",
+  "vendor": "Lisinho",
+  "type": "web",
+  "main": "index.html",
+  "title": "Lisinho",
+  "appCategory": ["home"],
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#0b0f17",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "requiredACG": ["application.launcher", "application.query"]
+}

@@ -132,6 +132,21 @@ final class Data {
         return best;
     }
 
+    /** Nome do desenho do clima (res/drawable/w_*.xml), o mesmo da LG e da Samsung. */
+    static String iconName(int code, boolean day) {
+        if (code == 0) return day ? "w_sun" : "w_moon";
+        if (code == 1) return day ? "w_sun_cloud" : "w_moon";
+        if (code == 2) return "w_sun_cloud";
+        if (code == 3) return "w_cloud";
+        if (code == 45 || code == 48) return "w_fog";
+        if (code >= 51 && code <= 57) return "w_drizzle";
+        if (code >= 61 && code <= 67) return "w_rain";
+        if (code >= 71 && code <= 77) return "w_snow";
+        if (code >= 80 && code <= 82) return "w_rain";
+        if (code >= 95) return "w_storm";
+        return "w_temp";
+    }
+
     static String icon(int code, boolean day) {
         if (code == 0) return day ? "☀️" : "🌙";
         if (code == 1) return day ? "🌤️" : "🌙";

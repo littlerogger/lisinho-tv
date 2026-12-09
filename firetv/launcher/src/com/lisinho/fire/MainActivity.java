@@ -107,7 +107,8 @@ public class MainActivity extends Activity {
     ImageView backdrop;
     ScrollView scroll;
     LinearLayout content, weatherBox, weatherDays, newsBar;
-    TextView clock, date, wIcon, wTemp, wCity, wInfo, ram, freeBtn, guardBtn;
+    TextView clock, date, wTemp, wCity, wInfo, ram, freeBtn, guardBtn;
+    ImageView wIcon;
     TextView heroTag, heroTitle, heroMeta, heroOverview, heroWhere, newsText;
     LinearLayout heroNav;   // o próprio destaque: recebe o foco sem mostrar nada
     Data.Title heroCurrent;
@@ -376,8 +377,8 @@ public class MainActivity extends Activity {
         wbg.setCornerRadius(px(16));
         weatherBox.setBackground(wbg);
 
-        wIcon = text(40, TEXT, false);
-        weatherBox.addView(wIcon);
+        wIcon = new ImageView(this);   // desenho do clima (igual na LG e na Samsung)
+        weatherBox.addView(wIcon, new LinearLayout.LayoutParams(px(54), px(54)));
         LinearLayout wCol = new LinearLayout(this);
         wCol.setOrientation(LinearLayout.VERTICAL);
         wCol.setPadding(px(10), 0, px(16), 0);
@@ -909,8 +910,14 @@ public class MainActivity extends Activity {
 
     // ================================================================ blocos
 
+    /** Desenho do clima gerado por tools/icones_clima.py (res/drawable/w_*.xml). */
+    Drawable weatherIcon(String name) {
+        int id = getResources().getIdentifier(name, "drawable", getPackageName());
+        return id == 0 ? null : getResources().getDrawable(id, getTheme());
+    }
+
     void showWeather(Data.Weather w) {
-        wIcon.setText(Data.icon(w.code, w.isDay));
+        wIcon.setImageDrawable(weatherIcon(Data.iconName(w.code, w.isDay)));
         wTemp.setText(w.temp + "°");
         wCity.setText(w.city + " · " + Data.describe(w.code));
         wInfo.setText("Sensação " + w.feels + "° · Umidade " + w.humidity + "%");
@@ -923,13 +930,20 @@ public class MainActivity extends Activity {
             c.setPadding(px(10), 0, px(10), 0);
             TextView dn = text(12, MUTED, true);
             dn.setText(d.dow);
-            TextView di = text(20, TEXT, false);
-            di.setText(Data.icon(d.code, true));
-            di.setPadding(0, px(4), 0, px(4));
+            ImageView di = new ImageView(this);
+            di.setImageDrawable(weatherIcon(Data.iconName(d.code, true)));
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(28), px(28));
+            ilp.topMargin = px(4);
+            ilp.bottomMargin = px(4);
+            di.setLayoutParams(ilp);
             TextView dt = text(13, TEXT, false);
             dt.setText(d.max + "° " + d.min + "°");
             TextView dr = text(11, ACCENT, false);
-            dr.setText(d.rain > 0 ? "💧" + d.rain + "%" : " ");
+            dr.setText(d.rain > 0 ? " " + d.rain + "%" : " ");
+            if (d.rain > 0) {
+                Drawable drop = weatherIcon("w_drop");
+                if (drop != null) { drop.setBounds(0, 0, px(11), px(11)); dr.setCompoundDrawables(drop, null, null, null); }
+            }
             c.addView(dn);
             c.addView(di);
             c.addView(dt);

@@ -73,19 +73,40 @@ function tick() {
 
 /* ================================================================ clima (Open-Meteo) */
 
-function wIcon(c, day) {
-  if (c === 0) return day ? '☀️' : '🌙';
-  if (c === 1) return day ? '🌤️' : '🌙';
-  if (c === 2) return '⛅';
-  if (c === 3) return '☁️';
-  if (c === 45 || c === 48) return '🌫️';
-  if (c >= 51 && c <= 57) return '🌦️';
-  if (c >= 61 && c <= 67) return '🌧️';
-  if (c >= 71 && c <= 77) return '❄️';
-  if (c >= 80 && c <= 82) return '🌧️';
-  if (c >= 95) return '⛈️';
-  return '🌡️';
+/* WEATHER_SVG: gerado por tools/icones_clima.py (mesmos desenhos do Fire TV) */
+var WEATHER_SVG = {
+  sun: '<circle cx="12" cy="12" r="4.2" fill="#FFD54F"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" fill="none" stroke="#FFD54F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  moon: '<path d="M15.5 3.5a8.5 8.5 0 1 0 5 13.6A7 7 0 0 1 15.5 3.5z" fill="#FFE082"/>',
+  cloud: '<path d="M7.5 18.5h9.5a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.5 1.4 3.3 3.3 0 0 0 .6 6.6z" fill="#CFD8DC"/>',
+  sunCloud: '<circle cx="8.5" cy="8.5" r="3.6" fill="#FFD54F"/><path d="M9 19h8.5a3.6 3.6 0 0 0 .3-7.2 5 5 0 0 0-9.5 1.3A3 3 0 0 0 9 19z" fill="#E0E6EA"/>',
+  fog: '<path d="M4 9h16M3 13h18M5 17h14" fill="none" stroke="#B0BEC5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  drizzle: '<path d="M7.5 14.5h9.5a3.8 3.8 0 0 0 .4-7.6 5.3 5.3 0 0 0-10.1 1.3 3.2 3.2 0 0 0 .2 6.3z" fill="#CFD8DC"/><path d="M9 17.5l-.6 1.6M13 17.5l-.6 1.6M17 17.5l-.6 1.6" fill="none" stroke="#4FC3F7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  rain: '<path d="M7.5 13.5h9.5a3.8 3.8 0 0 0 .4-7.6 5.3 5.3 0 0 0-10.1 1.3 3.2 3.2 0 0 0 .2 6.3z" fill="#B0BEC5"/><path d="M8.5 16l-1.2 3.5M12.5 16l-1.2 3.5M16.5 16l-1.2 3.5" fill="none" stroke="#4FC3F7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+  snow: '<path d="M7.5 13.5h9.5a3.8 3.8 0 0 0 .4-7.6 5.3 5.3 0 0 0-10.1 1.3 3.2 3.2 0 0 0 .2 6.3z" fill="#CFD8DC"/><circle cx="8.5" cy="17.5" r="1.1" fill="#FFFFFF"/><circle cx="12.5" cy="19" r="1.1" fill="#FFFFFF"/><circle cx="16.5" cy="17.5" r="1.1" fill="#FFFFFF"/>',
+  storm: '<path d="M7.5 13h9.5a3.8 3.8 0 0 0 .4-7.6 5.3 5.3 0 0 0-10.1 1.3 3.2 3.2 0 0 0 .2 6.3z" fill="#90A4AE"/><path d="M12.8 13.5l-2.6 4h2.4l-1.4 4 4-5.2h-2.5l1.4-2.8z" fill="#FFD54F"/>',
+  temp: '<path d="M10 4a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z" fill="none" stroke="#EF9A9A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  drop: '<path d="M12 3.5c2.8 3.6 5 6.4 5 9.4a5 5 0 0 1-10 0c0-3 2.2-5.8 5-9.4z" fill="#4FC3F7"/>'
+};
+/* /WEATHER_SVG */
+
+function wIconName(c, day) {
+  if (c === 0) return day ? 'sun' : 'moon';
+  if (c === 1) return day ? 'sunCloud' : 'moon';
+  if (c === 2) return 'sunCloud';
+  if (c === 3) return 'cloud';
+  if (c === 45 || c === 48) return 'fog';
+  if (c >= 51 && c <= 57) return 'drizzle';
+  if (c >= 61 && c <= 67) return 'rain';
+  if (c >= 71 && c <= 77) return 'snow';
+  if (c >= 80 && c <= 82) return 'rain';
+  if (c >= 95) return 'storm';
+  return 'temp';
 }
+/* desenho em SVG (igual em todas as TVs; não depende da fonte de emoji do aparelho) */
+function wsvg(name, size) {
+  return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" style="vertical-align:middle">' + WEATHER_SVG[name] + '</svg>';
+}
+function wIcon(c, day, size) { var e = el('div', 'ic'); e.innerHTML = wsvg(wIconName(c, day), size); return e; }
 function wDesc(c) {
   if (c === 0) return 'Céu limpo';
   if (c === 1) return 'Poucas nuvens';
@@ -157,7 +178,7 @@ function renderWeather(j) {
   box.innerHTML = '';
   var c = j.current;
   var now = el('div', 'wNow');
-  now.appendChild(el('div', 'ic', wIcon(c.weather_code, c.is_day === 1)));
+  now.appendChild(wIcon(c.weather_code, c.is_day === 1, 56));
   var t = el('div');
   t.appendChild(el('div', 't', Math.round(c.temperature_2m) + '°'));
   t.appendChild(el('div', 'd', j._city + ' · ' + wDesc(c.weather_code)));
@@ -170,11 +191,11 @@ function renderWeather(j) {
     var day = new Date(+p[0], +p[1] - 1, +p[2]);
     var w = el('div', 'wDay');
     w.appendChild(el('div', null, i === 0 ? 'Hoje' : DOW[day.getDay()]));
-    w.appendChild(el('div', 'ic', wIcon(dayIconCode(j, i), true)));
+    w.appendChild(wIcon(dayIconCode(j, i), true, 32));
     var mm = el('div');
     mm.innerHTML = '<b>' + Math.round(d.temperature_2m_max[i]) + '°</b> ' + Math.round(d.temperature_2m_min[i]) + '°';
     w.appendChild(mm);
-    w.appendChild(el('div', 'r', '💧' + (d.precipitation_probability_max[i] || 0) + '%'));
+    var r = el('div', 'r'); r.innerHTML = wsvg('drop', 14) + ' ' + (d.precipitation_probability_max[i] || 0) + '%'; w.appendChild(r);
     box.appendChild(w);
   }
 }

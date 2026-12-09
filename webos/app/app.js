@@ -981,6 +981,29 @@ function fromCache() {
   if ((c = cached('news'))) { news = c.v; showNews(); }
 }
 
+/* ================================================================ atualização pela última Release */
+
+var updPending = false, lastKey = Date.now();
+document.addEventListener('keydown', function () { lastKey = Date.now(); }, true);
+function vcmp(a, b) {
+  a = String(a || '0').split('.'); b = String(b || '0').split('.');
+  for (var i = 0; i < Math.max(a.length, b.length); i++) { var d = (+a[i] || 0) - (+b[i] || 0); if (d) return d > 0 ? 1 : -1; }
+  return 0;
+}
+function checkUpdate() {
+  var boot = window.LISINHO_BOOT;
+  if (!boot || updPending) return;
+  getJSON('https://api.github.com/repos/littlerogger/lisinho-tv/releases/latest').then(function (rel) {
+    return getJSON('https://raw.githubusercontent.com/littlerogger/lisinho-tv/' + rel.tag_name + '/webos/app/appinfo.json');
+  }).then(function (info) {
+    if (vcmp(info.version, boot.v) > 0) updPending = true;
+  }).catch(function () { });
+}
+setInterval(function () {
+  var busy = !$('settings').classList.contains('hidden') || !$('detail').classList.contains('hidden') || organizing;
+  if (updPending && !busy && Date.now() - lastKey > 2 * 60000) location.reload();
+}, 30000);
+
 function init() {
   if (pref('fresh', '') === '') { setPref('fresh', '0'); }
   buildMain();
@@ -993,6 +1016,11 @@ function init() {
   setInterval(showNews, 8000);
   // ao voltar para o app (ex.: depois de fechar o RTV), atualiza o que estiver vencido
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshAll(false); });
+  // atualização: o carregador (index.html) só confere ao abrir; como a tela inicial quase nunca fecha,
+  // o próprio app confere a cada 30 min e ao voltar para a tela, e recarrega quando ninguém está usando
+  setInterval(checkUpdate, 30 * 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkUpdate(); });
+  setTimeout(checkUpdate, 60000);
   document.addEventListener('webOSRelaunch', function () { if (!$('detail').classList.contains('hidden')) closeDetail(); });
 }
 

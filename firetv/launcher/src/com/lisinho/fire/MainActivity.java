@@ -218,6 +218,7 @@ public class MainActivity extends Activity {
             date.setText(Character.toUpperCase(d.charAt(0)) + d.substring(1));
             ram.setText("RAM livre " + freeMb() + " MB");
             refresh(false);   // só busca o que estiver vencido
+            if (System.currentTimeMillis() - prefs.getLong("upd_check", 0) > Updater.INTERVAL) checkUpdate(false);
             ui.postDelayed(this, 30_000);
         }
     };
@@ -435,6 +436,7 @@ public class MainActivity extends Activity {
         pills.addView(pill("Ajustes", v -> showSettings()));
         pills.addView(pill("Configurações", v -> open(new Intent(Settings.ACTION_SETTINGS))));
         pills.addView(pill("Apps ocultos", v -> showHidden()));
+        pills.addView(pill("Procurar atualização", v -> checkUpdate(true)));
         View spacer = new View(this);
         pills.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
         ram = text(14, MUTED, false);
@@ -1557,6 +1559,60 @@ public class MainActivity extends Activity {
         }
         Toast.makeText(this, "Não deu para abrir as configurações. Use o script instalar.ps1 no PC.",
                 Toast.LENGTH_LONG).show();
+    }
+
+    // ================================================================ atualização pelo GitHub
+
+    AlertDialog updDlg;
+
+    /** Procura uma versão nova na última Release. manual = veio do botão (avisa mesmo sem novidade). */
+    void checkUpdate(final boolean manual) {
+        if (!inflight.add("update")) return;
+        prefs.edit().putLong("upd_check", System.currentTimeMillis()).apply();
+        if (manual) Toast.makeText(this, "Procurando atualização…", Toast.LENGTH_SHORT).show();
+        io.execute(() -> {
+            try {
+                final Updater.Release r = Updater.latest();
+                final String cur = Updater.current(this);
+                ui.post(() -> {
+                    boolean newer = r != null && Updater.compare(r.version, cur) > 0;
+                    if (!newer) {
+                        if (manual) Toast.makeText(this, "Você já tem a versão mais nova (" + cur + ").", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    if (!manual && r.version.equals(prefs.getString("upd_skip", ""))) return;
+                    offerUpdate(r, cur);
+                });
+            } catch (Exception e) {
+                if (manual) ui.post(() -> Toast.makeText(this, "Não deu para procurar agora. Confira a internet.", Toast.LENGTH_LONG).show());
+            } finally {
+                inflight.remove("update");
+            }
+        });
+    }
+
+    void offerUpdate(final Updater.Release r, String cur) {
+        if (updDlg != null && updDlg.isShowing()) return;
+        if (isFinishing()) return;
+        String notes = r.notes.replaceAll("[*#`>]", "").trim();
+        if (notes.length() > 500) notes = notes.substring(0, 500) + "…";
+        updDlg = new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Atualização do Lisinho Fire")
+                .setMessage("Versão " + r.version + " disponível (você tem a " + cur + ")."
+                        + (notes.isEmpty() ? "" : "\n\n" + notes)
+                        + "\n\nAo atualizar, o Fire TV pede uma confirmação: escolha Instalar.")
+                .setPositiveButton("Atualizar agora", (d, w) -> {
+                    Toast.makeText(this, "Baixando a versão " + r.version + "…", Toast.LENGTH_LONG).show();
+                    io.execute(() -> {
+                        try { Updater.install(getApplicationContext(), r); }
+                        catch (Exception e) {
+                            ui.post(() -> Toast.makeText(this, "Não deu para baixar a atualização.", Toast.LENGTH_LONG).show());
+                        }
+                    });
+                })
+                .setNegativeButton("Depois", null)
+                .setNeutralButton("Pular esta versão", (d, w) -> prefs.edit().putString("upd_skip", r.version).apply())
+                .show();
     }
 
     void showSettings() {

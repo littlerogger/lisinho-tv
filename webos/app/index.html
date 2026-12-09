@@ -3,24 +3,128 @@
 <head>
 <meta charset="utf-8">
 <title>Lisinho</title>
-<link rel="stylesheet" href="style.css?v=4">
+<style>html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0b0f17; }</style>
 </head>
 <body>
-<div id="hero"><div id="heroImg"></div><div id="heroShade"></div></div>
-<div id="main">
-  <header>
-    <div id="clockBox"><div id="clock">--:--</div><div id="date"></div></div>
-    <div id="topRight"><div id="topActions"></div><div id="weather"></div></div>
-  </header>
-  <div id="heroText"><div class="tag">EM ALTA NA SEMANA</div><h1 id="heroTitle"></h1><p id="heroOverview"></p></div>
-  <div id="rows"></div>
-</div>
-<div id="news"><span class="newsTag">g1</span><div id="newsText"></div></div>
-<div id="orgHint" class="hidden"></div>
-<div id="detail" class="hidden"></div>
-<div id="settings" class="hidden"></div>
-<div id="toast" class="hidden"></div>
-<script src="apps-data.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script>
+/* Carregador do Lisinho (é ele que a TV abre: appinfo.json "main").
+   1. Pergunta ao GitHub qual é a última Release do projeto e lê, nela, a versão da LG (webos/app/appinfo.json).
+   2. Se for mais nova que a guardada no aparelho e que a instalada, baixa a página, o visual e o código
+      daquela Release, guarda uma cópia e roda.
+   3. Sem internet: roda a cópia guardada; sem cópia, roda o app que veio no .ipk (app.html).
+   Com o app aberto, confere de novo a cada 6 horas e, se houver versão nova, recarrega quando ninguém
+   estiver usando o controle. A lista pessoal de apps (apps-data.js) e o serviço da LG ficam sempre locais.
+   Publicar uma atualização = subir a versão em appinfo.json e criar uma Release no GitHub. */
+(function () {
+  'use strict';
+  var REPO = 'littlerogger/lisinho-tv';
+  var CHAVE = 'lisinho.boot';
+  var CHECAR = 6 * 3600000, OCIOSO = 2 * 60000;
+
+  function cmp(a, b) {
+    a = String(a || '0').split('.'); b = String(b || '0').split('.');
+    for (var i = 0; i < Math.max(a.length, b.length); i++) {
+      var d = (+a[i] || 0) - (+b[i] || 0);
+      if (d) return d > 0 ? 1 : -1;
+    }
+    return 0;
+  }
+  function get(url, ms) {
+    return new Promise(function (ok, no) {
+      var x = new XMLHttpRequest();
+      x.open('GET', url, true);
+      x.timeout = ms;
+      x.onload = function () {
+        if (x.status && (x.status < 200 || x.status >= 300)) return no(new Error('HTTP ' + x.status));
+        ok(x.responseText);
+      };
+      x.onerror = x.ontimeout = function () { no(new Error('rede')); };
+      x.send();
+    });
+  }
+  function getJSON(url, ms) { return get(url, ms).then(JSON.parse); }
+
+  function guardada() {
+    try { var p = JSON.parse(localStorage.getItem(CHAVE) || 'null'); return p && p.js ? p : null; } catch (e) { return null; }
+  }
+  function guardar(p) { try { localStorage.setItem(CHAVE, JSON.stringify(p)); } catch (e) { } }
+
+  /* corpo da página sem as tags <script> (o código entra depois, em ordem) */
+  function corpo(html) {
+    var m = /<body[^>]*>([\s\S]*)<\/body>/i.exec(html);
+    return (m ? m[1] : html).replace(/<script[\s\S]*?<\/script>/gi, '');
+  }
+
+  /* baixa página + visual + código de uma pasta (local ou da Release) */
+  function pacote(base, v, ms) {
+    return Promise.all([get(base + 'app.html', ms), get(base + 'style.css', ms), get(base + 'app.js', ms)])
+      .then(function (r) { return { v: v, body: corpo(r[0]), css: r[1], js: r[2] }; });
+  }
+
+  /* a última Release: { tag, v } com a versão da LG que está nela */
+  function ultima(ms) {
+    return getJSON('https://api.github.com/repos/' + REPO + '/releases/latest', ms).then(function (rel) {
+      var base = 'https://raw.githubusercontent.com/' + REPO + '/' + rel.tag_name + '/webos/app/';
+      return getJSON(base + 'appinfo.json', ms).then(function (info) { return { base: base, v: info.version }; });
+    });
+  }
+
+  var rodando = null;
+  function rodar(p, de) {
+    rodando = p.v;
+    window.LISINHO_BOOT = { v: p.v, de: de };
+    var st = document.createElement('style');
+    st.textContent = p.css;
+    document.head.appendChild(st);
+    document.body.innerHTML = p.body;
+    var apps = document.createElement('script');   // lista pessoal de apps: sempre a do aparelho
+    apps.src = 'apps-data.js';
+    apps.onload = apps.onerror = function () {
+      var sc = document.createElement('script');
+      sc.text = p.js;
+      document.body.appendChild(sc);
+    };
+    document.body.appendChild(apps);
+  }
+
+  /* ---------- verificação periódica e recarga quando ninguém está usando ---------- */
+  var ultimaTecla = Date.now(), pendente = false;
+  document.addEventListener('keydown', function () { ultimaTecla = Date.now(); }, true);
+  function livre() {
+    var aberto = ['settings', 'detail'].some(function (id) {
+      var e = document.getElementById(id);
+      return e && e.className.indexOf('hidden') < 0;
+    });
+    return !aberto && Date.now() - ultimaTecla > OCIOSO && !document.hidden;
+  }
+  function verificar() {
+    ultima(8000).then(function (u) {
+      if (cmp(u.v, rodando) <= 0) return;
+      return pacote(u.base, u.v, 15000).then(function (p) { guardar(p); pendente = true; });
+    }).catch(function () { });
+  }
+  setInterval(verificar, CHECAR);
+  setInterval(function () { if (pendente && livre()) location.reload(); }, 30000);
+
+  /* ---------- partida ---------- */
+  var cache = guardada();
+  Promise.all([
+    getJSON('appinfo.json', 3000).catch(function () { return {}; }),
+    ultima(4000).catch(function () { return null; })
+  ]).then(function (r) {
+    var instalada = r[0].version || '0', nuvem = r[1];
+    var melhorLocal = cache && cmp(cache.v, instalada) > 0 ? cache : null;
+    var atual = melhorLocal ? melhorLocal.v : instalada;
+    if (nuvem && cmp(nuvem.v, atual) > 0) {
+      return pacote(nuvem.base, nuvem.v, 12000).then(function (p) { guardar(p); rodar(p, 'nuvem'); });
+    }
+    if (melhorLocal) { rodar(melhorLocal, 'guardada'); return; }
+    return pacote('', instalada, 5000).then(function (p) { rodar(p, 'instalada'); });
+  }).catch(function () {
+    if (cache) rodar(cache, 'guardada');
+    else location.replace('app.html');   // último recurso: o app instalado do jeito antigo
+  });
+})();
+</script>
 </body>
 </html>

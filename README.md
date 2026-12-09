@@ -167,6 +167,15 @@ Para virar a **tela inicial de verdade** (botão Home), a TV precisa de root com
 
 </details>
 
+### 🔄 Atualização automática
+
+Depois de instalado uma vez, o Lisinho se atualiza pela **última [Release](../../releases/latest)** do GitHub:
+
+- **LG webOS (a partir da 1.1.0):** o app que a TV abre é um carregador (`webos/app/index.html`). Ele confere a versão da LG na última Release e, se for mais nova, baixa o app e guarda uma cópia. A TV atualiza sozinha, sem reinstalar nada. Sem internet, usa a última cópia guardada. Se houver versão nova com a TV ligada, ele recarrega quando ninguém mexe no controle há 2 minutos.
+- **Fire TV (a partir da 1.2.0):** o app procura versão nova ao abrir e a cada 12 horas. Também dá para procurar pelo botão **Procurar atualização**, em Opções. Quando acha, oferece atualizar, baixa o APK e o Fire TV pede uma confirmação: escolha **Instalar**. Configurações e a tela inicial continuam.
+
+**Para publicar uma atualização:** suba a versão (`webos/app/appinfo.json` e/ou `firetv/launcher/AndroidManifest.xml`), envie para o GitHub e crie uma Release nova com o `LisinhoFire.apk` anexado.
+
 ---
 
 ## 🔨 Como compilar

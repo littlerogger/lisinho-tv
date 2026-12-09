@@ -14,3 +14,8 @@ config.local.ps1
 # Lista pessoal de apps da TV LG e icones (gerados na TV)
 webos/app/apps-data.js
 webos/app/icons/
+
+# Samsung (Tizen): pacote, pasta de build e chave local
+*.wgt
+samsung/build/
+samsung/app/config.js

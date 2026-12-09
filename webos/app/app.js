@@ -579,7 +579,6 @@ function showHeroAt(i) {
   img.classList.remove('on');
   $('heroTitle').textContent = t.title;
   $('heroOverview').textContent = t.overview;
-  if (heroNav) heroNav.innerHTML = '◀<b>' + (heroIdx + 1) + ' de ' + n + '</b>▶<span class="hint">OK abre</span>';
   var pre = new Image();
   pre.onload = function () { if (trending[heroIdx] !== t) return; img.style.backgroundImage = 'url(' + pre.src + ')'; img.classList.add('on'); };
   pre.src = IMG + 'w1280' + (t.backdrop || t.poster);

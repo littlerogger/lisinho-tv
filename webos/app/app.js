@@ -450,6 +450,12 @@ function buildMain() {
   R.nba = section('NBA');
   [R.apps, R.trend, R.cine, R.foot, R.nba].forEach(function (r) { rowsBox.appendChild(r); });
 
+  heroNav = focusable(el('div'), function () { var t = trending[heroIdx]; if (t) showDetail(t, false); });
+  heroNav.id = 'heroNav';
+  heroNav.dataset.k = 'heroNav';
+  heroNav.style.display = 'none';
+  $('heroText').appendChild(heroNav);
+
   var ta = $('topActions');
   ta.appendChild(focusable(act('⚙', 'Ajustes'), openSettings));
   ta.appendChild(focusable(act('🔄', 'Atualizar'), function () { toast('Atualizando…'); refreshAll(true); }));
@@ -510,7 +516,8 @@ function renderMovies() {
   });
   refocus(key);
   $('heroText').style.visibility = trending.length && on('movies') ? '' : 'hidden';
-  if (!heroTimer && trending.length) { heroIdx = 0; nextHero(); heroTimer = setInterval(nextHero, 12000); }
+  if (heroNav) heroNav.style.display = trending.length && on('movies') ? '' : 'none';
+  if (!heroTimer && trending.length) { showHeroAt(0); heroTimer = setInterval(nextHero, 12000); }
 }
 
 function teamLine(name, logo, score, rec, lose, showScore) {
@@ -560,21 +567,28 @@ function renderSports() {
   refocus(key);
 }
 
-/* hero: arte dos filmes em alta girando ao fundo */
-var heroIdx = 0, heroTimer = null;
-function nextHero() {
-  if (!trending.length) return;
-  var t = trending[heroIdx++ % trending.length];
+/* hero: arte dos filmes em alta girando ao fundo; ◀ ▶ no controle do destaque voltam e avançam */
+var heroIdx = -1, heroTimer = null, heroNav = null;
+function heroCount() { return Math.min(8, trending.length); }
+function showHeroAt(i) {
+  var n = heroCount();
+  if (!n) return;
+  heroIdx = ((i % n) + n) % n;
+  var t = trending[heroIdx];
   var img = $('heroImg');
   img.classList.remove('on');
+  $('heroTitle').textContent = t.title;
+  $('heroOverview').textContent = t.overview;
+  if (heroNav) heroNav.innerHTML = '◀<b>' + (heroIdx + 1) + ' de ' + n + '</b>▶<span class="hint">OK abre</span>';
   var pre = new Image();
-  pre.onload = function () {
-    img.style.backgroundImage = 'url(' + pre.src + ')';
-    img.classList.add('on');
-    $('heroTitle').textContent = t.title;
-    $('heroOverview').textContent = t.overview;
-  };
+  pre.onload = function () { if (trending[heroIdx] !== t) return; img.style.backgroundImage = 'url(' + pre.src + ')'; img.classList.add('on'); };
   pre.src = IMG + 'w1280' + (t.backdrop || t.poster);
+}
+function nextHero() { if (cur !== heroNav) showHeroAt(heroIdx + 1); }   // não troca enquanto a pessoa lê
+function stepHero(d) {
+  showHeroAt(heroIdx + d);
+  clearInterval(heroTimer);
+  heroTimer = setInterval(nextHero, 12000);
 }
 
 /* ================================================================ detalhe */
@@ -804,7 +818,7 @@ function setFocus(e, quiet) {
       var max = Math.max(0, scroller.scrollHeight - 1010);
       scroller.style.transform = 'translateY(' + (-Math.min(y, max)) + 'px)';
     }
-  } else if (e.parentNode && e.parentNode.id === 'topActions' && layer() === $('main')) {
+  } else if (e.parentNode && (e.parentNode.id === 'topActions' || e.id === 'heroNav') && layer() === $('main')) {
     scroller.style.transform = 'translateY(0)';
   }
 }
@@ -898,6 +912,7 @@ document.addEventListener('keydown', function (ev) {
   if (typing && k === 13) { document.activeElement.blur(); ev.preventDefault(); return; }
   if (typing && (k === 38 || k === 40)) document.activeElement.blur();
   if (organizing) { if (organizeKey(k)) { ev.preventDefault(); return; } }
+  if ((k === 37 || k === 39) && cur === heroNav && heroNav) { stepHero(k === 37 ? -1 : 1); ev.preventDefault(); return; }
   if (k === 37) move('left');
   else if (k === 38) move('up');
   else if (k === 39) move('right');

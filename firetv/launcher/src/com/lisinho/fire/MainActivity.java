@@ -108,7 +108,8 @@ public class MainActivity extends Activity {
     ScrollView scroll;
     LinearLayout content, weatherBox, weatherDays, newsBar;
     TextView clock, date, wIcon, wTemp, wCity, wInfo, ram, freeBtn, guardBtn;
-    TextView heroTag, heroTitle, heroMeta, heroOverview, heroWhere, newsText;
+    TextView heroTag, heroTitle, heroMeta, heroOverview, heroWhere, newsText, heroNav;
+    Data.Title heroCurrent;
     Row favRow, trendRow, cinemaRow, footRow, nbaRow;
     List<Data.Match> nba = new ArrayList<>();
     TextView allTitle;
@@ -225,7 +226,8 @@ public class MainActivity extends Activity {
 
     final Runnable rotateHero = new Runnable() {
         @Override public void run() {
-            if (scroll.getScrollY() < px(200)) showHero(heroIndex + 1);
+            // não troca sozinho enquanto a pessoa está no controle do destaque (lendo)
+            if (scroll.getScrollY() < px(200) && (heroNav == null || !heroNav.hasFocus())) showHero(heroIndex + 1);
             ui.postDelayed(this, 12_000);
         }
     };
@@ -309,7 +311,7 @@ public class MainActivity extends Activity {
             scroll.smoothScrollTo(0, content.getHeight());
             return;
         }
-        if (isDescendant(v, favRow.items)) {
+        if (isDescendant(v, favRow.items) || v == heroNav) {
             scroll.smoothScrollTo(0, 0);
             return;
         }
@@ -415,6 +417,22 @@ public class MainActivity extends Activity {
         hero.addView(heroMeta);
         hero.addView(heroOverview, new LinearLayout.LayoutParams(px(640), -2));
         hero.addView(heroWhere);
+        // ◀ 3 de 8 ▶ : setas trocam o destaque, OK abre os detalhes
+        heroNav = pill("", v -> { if (heroCurrent != null) showTitle(heroCurrent, false); });
+        heroNav.setOnKeyListener((v, code, e) -> {
+            if (e.getAction() != KeyEvent.ACTION_DOWN || heroIndex < 0) return false;
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                showHero(heroIndex + (code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1));
+                ui.removeCallbacks(rotateHero);
+                ui.postDelayed(rotateHero, 20_000);
+                return true;
+            }
+            return false;
+        });
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, -2);
+        nlp.topMargin = px(12);
+        hero.addView(heroNav, nlp);
+        heroNav.setVisibility(View.GONE);
         hero.setMinimumHeight(px(236));
         return hero;
     }
@@ -1004,6 +1022,8 @@ public class MainActivity extends Activity {
         for (Data.Title t : trending) if (t.backdrop != null) pool.add(t);
         if (!on("movies") || tmdbKey().isEmpty() || pool.isEmpty()) {
             heroIndex = -1;
+            heroCurrent = null;
+            heroNav.setVisibility(View.GONE);
             backdrop.setImageDrawable(null);
             heroTag.setText(on("movies") ? "DICA" : "");
             heroTitle.setText(on("movies") ? "Filmes e séries em alta" : "Boa sessão!");
@@ -1015,8 +1035,12 @@ public class MainActivity extends Activity {
             heroWhere.setText("");
             return;
         }
-        heroIndex = Math.floorMod(i, Math.min(8, pool.size()));
+        int total = Math.min(8, pool.size());
+        heroIndex = Math.floorMod(i, total);
         final Data.Title t = pool.get(heroIndex);
+        heroCurrent = t;
+        heroNav.setText("◀    " + (heroIndex + 1) + " de " + total + "    ▶      OK abre");
+        heroNav.setVisibility(View.VISIBLE);
         backdrop.animate().alpha(0f).setDuration(250).withEndAction(() ->
                 Img.load(backdrop, Data.IMG + "w1280" + t.backdrop, px(1280), px(500), false)).start();
         heroTag.setText("EM ALTA NA SEMANA");

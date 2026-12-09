@@ -124,9 +124,32 @@ function loadWeather() {
   return getLoc().then(function (l) {
     return getJSON('https://api.open-meteo.com/v1/forecast?latitude=' + l.lat.toFixed(4) + '&longitude=' + l.lon.toFixed(4)
       + '&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m'
-      + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4')
+      + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum'
+      + '&hourly=weather_code&timezone=auto&forecast_days=4')
       .then(function (j) { j._city = l.name; store('weather', j); renderWeather(j); });
   }).catch(function (e) { console.log('clima', e); });
+}
+
+/* Ícone do dia: o Open-Meteo marca o dia com o PIOR tempo de qualquer hora (uma garoa às 23h vira "chuva").
+ * Aqui só mostra chuva/trovoada se a chuva prevista for de verdade (>= 1 mm e >= 40%); senão, usa o céu
+ * mais comum entre 7h e 20h. A chance de chuva continua aparecendo embaixo. */
+function dayIconCode(j, i) {
+  var d = j.daily, code = d.weather_code[i];
+  var sum = d.precipitation_sum ? (d.precipitation_sum[i] || 0) : 99;
+  var prob = d.precipitation_probability_max ? (d.precipitation_probability_max[i] || 0) : 0;
+  if (code < 51 || (sum >= 1 && prob >= 40) || !j.hourly || !j.hourly.time) return code;
+  var h = j.hourly, day = d.time[i], count = {}, best = 3, bestN = 0;
+  for (var k = 0; k < h.time.length; k++) {
+    var t = h.time[k];
+    if (t.indexOf(day) !== 0) continue;
+    var hr = +t.substr(11, 2);
+    if (hr < 7 || hr > 20) continue;
+    var c = h.weather_code[k];
+    if (c >= 51) continue;
+    count[c] = (count[c] || 0) + 1;
+    if (count[c] > bestN || (count[c] === bestN && c > best)) { best = c; bestN = count[c]; }
+  }
+  return best;
 }
 
 function renderWeather(j) {
@@ -147,7 +170,7 @@ function renderWeather(j) {
     var day = new Date(+p[0], +p[1] - 1, +p[2]);
     var w = el('div', 'wDay');
     w.appendChild(el('div', null, i === 0 ? 'Hoje' : DOW[day.getDay()]));
-    w.appendChild(el('div', 'ic', wIcon(d.weather_code[i], true)));
+    w.appendChild(el('div', 'ic', wIcon(dayIconCode(j, i), true)));
     var mm = el('div');
     mm.innerHTML = '<b>' + Math.round(d.temperature_2m_max[i]) + '°</b> ' + Math.round(d.temperature_2m_min[i]) + '°';
     w.appendChild(mm);

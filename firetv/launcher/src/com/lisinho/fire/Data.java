@@ -64,8 +64,8 @@ final class Data {
         JSONObject loc = location(st, cityOverride);
         String url = String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
                         + "&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m"
-                        + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-                        + "&timezone=auto&forecast_days=4",
+                        + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum"
+                        + "&hourly=weather_code&timezone=auto&forecast_days=4",
                 loc.getDouble("lat"), loc.getDouble("lon"));
         JSONObject j = new JSONObject(Net.text(url, null));
         j.put("_city", loc.getString("name"));
@@ -92,13 +92,44 @@ final class Data {
             Day day = new Day();
             String name = out.format(in.parse(t.getString(i))).replace(".", "");
             day.dow = i == 0 ? "Hoje" : Character.toUpperCase(name.charAt(0)) + name.substring(1);
-            day.code = d.getJSONArray("weather_code").getInt(i);
+            day.code = dayIconCode(j, i);
             day.max = (int) Math.round(d.getJSONArray("temperature_2m_max").getDouble(i));
             day.min = (int) Math.round(d.getJSONArray("temperature_2m_min").getDouble(i));
             day.rain = d.getJSONArray("precipitation_probability_max").optInt(i, 0);
             w.days.add(day);
         }
         return w;
+    }
+
+    /**
+     * Ícone do dia. O Open-Meteo marca o dia com o PIOR tempo de qualquer hora (uma garoa às 23h vira "chuva").
+     * Só mostra chuva/trovoada se a chuva prevista for de verdade (>= 1 mm e >= 40%); senão, usa o céu mais
+     * comum entre 7h e 20h. A chance de chuva continua aparecendo embaixo.
+     */
+    static int dayIconCode(JSONObject j, int i) throws Exception {
+        JSONObject d = j.getJSONObject("daily");
+        int code = d.getJSONArray("weather_code").getInt(i);
+        JSONArray sums = d.optJSONArray("precipitation_sum");
+        double sum = sums == null ? 99 : sums.optDouble(i, 0);
+        int prob = d.getJSONArray("precipitation_probability_max").optInt(i, 0);
+        JSONObject h = j.optJSONObject("hourly");
+        if (code < 51 || (sum >= 1 && prob >= 40) || h == null) return code;
+        String day = d.getJSONArray("time").getString(i);
+        JSONArray times = h.getJSONArray("time"), codes = h.getJSONArray("weather_code");
+        java.util.Map<Integer, Integer> count = new java.util.HashMap<>();
+        int best = 3, bestN = 0;
+        for (int k = 0; k < times.length(); k++) {
+            String t = times.getString(k);
+            if (!t.startsWith(day)) continue;
+            int hr = Integer.parseInt(t.substring(11, 13));
+            if (hr < 7 || hr > 20) continue;
+            int c = codes.getInt(k);
+            if (c >= 51) continue;
+            int n = count.containsKey(c) ? count.get(c) + 1 : 1;
+            count.put(c, n);
+            if (n > bestN || (n == bestN && c > best)) { best = c; bestN = n; }
+        }
+        return best;
     }
 
     static String icon(int code, boolean day) {

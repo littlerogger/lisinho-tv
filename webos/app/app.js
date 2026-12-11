@@ -207,9 +207,12 @@ var GENRES = { 28: 'Ação', 12: 'Aventura', 16: 'Animação', 35: 'Comédia', 8
   878: 'Ficção científica', 53: 'Suspense', 10752: 'Guerra', 37: 'Faroeste', 10759: 'Ação e aventura',
   10765: 'Ficção e fantasia', 10768: 'Guerra e política', 10764: 'Reality', 10762: 'Infantil', 10766: 'Novela' };
 
+/* Sem chave própria, usa a ponte do Lisinho no Vercel (busca no TMDB com a chave do projeto). */
+var TMDB_PROXY = 'https://lisinho.vercel.app/api/tmdb?path=';
+
 function tmdb(path) {
   var key = pref('tmdb', '').trim();
-  if (!key) return Promise.reject(new Error('sem chave'));
+  if (!key) return getJSON(TMDB_PROXY + encodeURIComponent(path));
   var bearer = key.indexOf('eyJ') === 0;
   var url = 'https://api.themoviedb.org/3/' + path + (path.indexOf('?') >= 0 ? '&' : '?') + 'language=pt-BR'
     + (bearer ? '' : '&api_key=' + encodeURIComponent(key));
@@ -232,12 +235,11 @@ var trending = [], cinema = [];
 
 function loadMovies() {
   if (!on('movies')) return;
-  if (!pref('tmdb', '')) { renderMovies(); return; }
   return Promise.all([tmdb('trending/all/week'), tmdb('movie/now_playing?region=BR')]).then(function (r) {
     store('trending', r[0]); store('cinema', r[1]);
     trending = titles(r[0], 'movie'); cinema = titles(r[1], 'movie');
     renderMovies();
-  }).catch(function (e) { console.log('tmdb', e); if (String(e).indexOf('401') >= 0) toast('A chave do TMDB não foi aceita. Confira em Ajustes.'); });
+  }).catch(function (e) { console.log('tmdb', e); if (pref('tmdb', '') && String(e).indexOf('401') >= 0) toast('A chave do TMDB não foi aceita. Confira em Ajustes.'); });
 }
 
 /* ================================================================ ESPN: futebol e NBA */
@@ -529,10 +531,6 @@ function renderMovies() {
     t.innerHTML = '';
     var old = x[0].querySelector('.empty');
     if (old) old.remove();
-    if (!pref('tmdb', '')) {
-      x[0].insertBefore(el('div', 'empty', 'Coloque a chave do TMDB em Ajustes para ver os filmes e séries.'), t);
-      return;
-    }
     x[1].forEach(function (m) { t.appendChild(posterCard(m, x[2])); });
   });
   refocus(key);
@@ -721,10 +719,10 @@ function openSettings() {
   s.innerHTML = '';
   var p = el('div', 'panel');
   p.appendChild(el('h1', null, 'Ajustes'));
-  p.appendChild(el('label', null, 'Chave do TMDB (filmes e séries)'));
+  p.appendChild(el('label', null, 'Chave do TMDB (opcional: os filmes e séries já funcionam sem ela)'));
   var key = el('input');
   key.value = pref('tmdb', '');
-  key.placeholder = 'Chave da API ou token de leitura';
+  key.placeholder = 'Vazio = usar a do Lisinho';
   p.appendChild(focusable(key, function () { key.focus(); }));
   p.appendChild(el('label', null, 'Cidade do clima (vazio = detectar pela internet)'));
   var city = el('input');

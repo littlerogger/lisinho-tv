@@ -837,7 +837,7 @@ public class MainActivity extends Activity {
             try { String s = store.read("news"); if (s != null) { List<String> n = Data.parseNews(s); ui.post(() -> { news = n; showNews(0); }); } } catch (Exception ignored) { }
             try { String s = store.read("football"); if (s != null) { List<Data.Match> m = Data.parseFootball(s); ui.post(() -> { matches = m; renderFootball(); }); } } catch (Exception ignored) { }
             try { String s = store.read("nba"); if (s != null) { List<Data.Match> m = Data.parseNba(s); ui.post(() -> { nba = m; renderNba(); }); } } catch (Exception ignored) { }
-            if (!tmdbKey().isEmpty()) {
+            {
                 try { String s = store.read("trending"); if (s != null) { List<Data.Title> t = Data.parseTitles(s, "movie"); ui.post(() -> { trending = t; renderMovies(); }); } } catch (Exception ignored) { }
                 try { String s = store.read("cinema"); if (s != null) { List<Data.Title> t = Data.parseTitles(s, "movie"); ui.post(() -> { cinema = t; renderMovies(); }); } } catch (Exception ignored) { }
             }
@@ -873,7 +873,7 @@ public class MainActivity extends Activity {
             });
         }
         final String key = tmdbKey();
-        if (on("movies") && !key.isEmpty()) {
+        if (on("movies")) {
             if (force || store.age("trending") > TMDB_TTL) job("trending", () -> {
                 List<Data.Title> t = Data.parseTitles(Data.fetchTrending(store, key), "movie");
                 ui.post(() -> { trending = t; renderMovies(); });
@@ -893,7 +893,7 @@ public class MainActivity extends Activity {
         io.execute(() -> {
             try { j.run(); }
             catch (Exception e) {
-                if (name.equals("trending")) ui.post(() -> Toast.makeText(this,
+                if (name.equals("trending") && !tmdbKey().isEmpty()) ui.post(() -> Toast.makeText(this,
                         "TMDB recusou a chave. Confira em Ajustes.", Toast.LENGTH_LONG).show());
             }
             finally { inflight.remove(name); }
@@ -968,7 +968,7 @@ public class MainActivity extends Activity {
     }
 
     void renderMovies() {
-        boolean show = on("movies") && !tmdbKey().isEmpty();
+        boolean show = on("movies");
         fillTitles(trendRow, show ? trending : Collections.<Data.Title>emptyList(), false);
         fillTitles(cinemaRow, show ? cinema : Collections.<Data.Title>emptyList(), true);
         if (heroIndex < 0 || !show) showHero(0);
@@ -1036,7 +1036,7 @@ public class MainActivity extends Activity {
     void showHero(int i) {
         List<Data.Title> pool = new ArrayList<>();
         for (Data.Title t : trending) if (t.backdrop != null) pool.add(t);
-        if (!on("movies") || tmdbKey().isEmpty() || pool.isEmpty()) {
+        if (!on("movies") || pool.isEmpty()) {
             heroIndex = -1;
             heroCurrent = null;
             backdrop.setImageDrawable(null);
@@ -1658,13 +1658,14 @@ public class MainActivity extends Activity {
         box.setPadding(px(28), px(16), px(28), px(4));
 
         TextView h1 = text(14, MUTED, false);
-        h1.setText("Chave do TMDB (filmes e séries). Crie grátis em themoviedb.org › Configurações › API. "
-                + "Serve a \"Chave da API\" ou o \"Token de leitura\".");
+        h1.setText("Chave do TMDB (opcional). Os filmes e séries já funcionam sem ela. "
+                + "Se quiser usar a sua, crie grátis em themoviedb.org › Configurações › API "
+                + "(serve a \"Chave da API\" ou o \"Token de leitura\").");
         box.addView(h1);
         final EditText key = new EditText(this);
         key.setSingleLine(true);
         key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        key.setHint("Cole ou digite a chave aqui");
+        key.setHint("Vazio = usar a do Lisinho");
         key.setText(prefs.getString("tmdb_key", ""));
         box.addView(key);
 

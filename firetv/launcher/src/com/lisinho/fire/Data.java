@@ -221,7 +221,11 @@ final class Data {
 
     static final String IMG = "https://image.tmdb.org/t/p/";
 
+    /** Ponte do Lisinho no Vercel: busca no TMDB com a chave do projeto (para quem não pôs chave própria). */
+    static final String TMDB_PROXY = "https://lisinho.vercel.app/api/tmdb?path=";
+
     private static String tmdb(String key, String path) throws Exception {
+        if (key == null || key.isEmpty()) return Net.text(TMDB_PROXY + URLEncoder.encode(path, "UTF-8"), null);
         boolean bearer = key.startsWith("eyJ");
         String url = "https://api.themoviedb.org/3/" + path + (path.contains("?") ? "&" : "?")
                 + "language=pt-BR" + (bearer ? "" : "&api_key=" + key);

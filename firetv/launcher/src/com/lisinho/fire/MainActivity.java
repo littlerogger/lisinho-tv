@@ -20,7 +20,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
-import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.FocusFinder;
@@ -826,8 +825,6 @@ public class MainActivity extends Activity {
 
     // ================================================================ dados: cache + atualização
 
-    String tmdbKey() { return prefs.getString("tmdb_key", "").trim(); }
-
     boolean on(String what) { return prefs.getBoolean("show_" + what, true); }
 
     /** Mostra na hora o que já está salvo no aparelho; depois atualiza pela internet. */
@@ -837,10 +834,8 @@ public class MainActivity extends Activity {
             try { String s = store.read("news"); if (s != null) { List<String> n = Data.parseNews(s); ui.post(() -> { news = n; showNews(0); }); } } catch (Exception ignored) { }
             try { String s = store.read("football"); if (s != null) { List<Data.Match> m = Data.parseFootball(s); ui.post(() -> { matches = m; renderFootball(); }); } } catch (Exception ignored) { }
             try { String s = store.read("nba"); if (s != null) { List<Data.Match> m = Data.parseNba(s); ui.post(() -> { nba = m; renderNba(); }); } } catch (Exception ignored) { }
-            {
-                try { String s = store.read("trending"); if (s != null) { List<Data.Title> t = Data.parseTitles(s, "movie"); ui.post(() -> { trending = t; renderMovies(); }); } } catch (Exception ignored) { }
-                try { String s = store.read("cinema"); if (s != null) { List<Data.Title> t = Data.parseTitles(s, "movie"); ui.post(() -> { cinema = t; renderMovies(); }); } } catch (Exception ignored) { }
-            }
+            try { String s = store.read("trending"); if (s != null) { List<Data.Title> t = Data.parseTitles(s, "movie"); ui.post(() -> { trending = t; renderMovies(); }); } } catch (Exception ignored) { }
+            try { String s = store.read("cinema"); if (s != null) { List<Data.Title> t = Data.parseTitles(s, "movie"); ui.post(() -> { cinema = t; renderMovies(); }); } } catch (Exception ignored) { }
             ui.post(this::applyVisibility);
         });
     }
@@ -872,14 +867,13 @@ public class MainActivity extends Activity {
                 ui.post(() -> { nba = m; renderNba(); });
             });
         }
-        final String key = tmdbKey();
         if (on("movies")) {
             if (force || store.age("trending") > TMDB_TTL) job("trending", () -> {
-                List<Data.Title> t = Data.parseTitles(Data.fetchTrending(store, key), "movie");
+                List<Data.Title> t = Data.parseTitles(Data.fetchTrending(store), "movie");
                 ui.post(() -> { trending = t; renderMovies(); });
             });
             if (force || store.age("cinema") > TMDB_TTL) job("cinema", () -> {
-                List<Data.Title> t = Data.parseTitles(Data.fetchCinema(store, key), "movie");
+                List<Data.Title> t = Data.parseTitles(Data.fetchCinema(store), "movie");
                 ui.post(() -> { cinema = t; renderMovies(); });
             });
         }
@@ -892,10 +886,7 @@ public class MainActivity extends Activity {
         if (!inflight.add(name)) return;
         io.execute(() -> {
             try { j.run(); }
-            catch (Exception e) {
-                if (name.equals("trending") && !tmdbKey().isEmpty()) ui.post(() -> Toast.makeText(this,
-                        "TMDB recusou a chave. Confira em Ajustes.", Toast.LENGTH_LONG).show());
-            }
+            catch (Exception ignored) { /* sem internet ou fonte fora do ar: tenta na próxima atualização */ }
             finally { inflight.remove(name); }
         });
     }
@@ -1040,12 +1031,11 @@ public class MainActivity extends Activity {
             heroIndex = -1;
             heroCurrent = null;
             backdrop.setImageDrawable(null);
-            heroTag.setText(on("movies") ? "DICA" : "");
+            heroTag.setText("");
             heroTitle.setText(on("movies") ? "Filmes e séries em alta" : "Boa sessão!");
             heroMeta.setText("");
             heroOverview.setText(on("movies")
-                    ? "Abra Ajustes e cole a sua chave gratuita do TMDB (themoviedb.org › Configurações › API) "
-                      + "para ver os destaques da semana, lançamentos nos cinemas e onde assistir."
+                    ? "Carregando os destaques da semana e os lançamentos nos cinemas..."
                     : "");
             heroWhere.setText("");
             return;
@@ -1096,9 +1086,8 @@ public class MainActivity extends Activity {
         final String k = t.type + t.id;
         List<Data.Provider> cached = providerCache.get(k);
         if (cached != null) { cb.done(cached); return; }
-        final String key = tmdbKey();
         io.execute(() -> {
-            List<Data.Provider> list = Data.providers(key, t);
+            List<Data.Provider> list = Data.providers(t);
             providerCache.put(k, list);
             ui.post(() -> cb.done(list));
         });
@@ -1657,21 +1646,8 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(px(28), px(16), px(28), px(4));
 
-        TextView h1 = text(14, MUTED, false);
-        h1.setText("Chave do TMDB (opcional). Os filmes e séries já funcionam sem ela. "
-                + "Se quiser usar a sua, crie grátis em themoviedb.org › Configurações › API "
-                + "(serve a \"Chave da API\" ou o \"Token de leitura\").");
-        box.addView(h1);
-        final EditText key = new EditText(this);
-        key.setSingleLine(true);
-        key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        key.setHint("Vazio = usar a do Lisinho");
-        key.setText(prefs.getString("tmdb_key", ""));
-        box.addView(key);
-
         TextView h2 = text(14, MUTED, false);
         h2.setText("Cidade do clima (deixe vazio para detectar pela internet)");
-        h2.setPadding(0, px(14), 0, 0);
         box.addView(h2);
         final EditText city = new EditText(this);
         city.setSingleLine(true);
@@ -1697,81 +1673,25 @@ public class MainActivity extends Activity {
                 .setTitle("Ajustes do Lisinho Fire")
                 .setView(sv)
                 .setNegativeButton("Cancelar", null)
-                .setNeutralButton("Receber pelo celular/PC", (d, w) -> receiveFromPhone())
                 .setPositiveButton("Salvar", (d, w) -> {
                     prefs.edit()
                             .putBoolean("show_weather", cW.isChecked()).putBoolean("show_movies", cM.isChecked())
                             .putBoolean("show_football", cF.isChecked()).putBoolean("show_news", cN.isChecked())
                             .putBoolean("show_nba", cB.isChecked())
                             .apply();
-                    applySettings(key.getText().toString().trim(), city.getText().toString().trim());
+                    applySettings(city.getText().toString().trim());
                 })
                 .show();
     }
 
-    /** Salva chave/cidade e recarrega o que mudou. city == null mantém a cidade atual. */
-    void applySettings(String newKey, String newCity) {
-        if (newCity == null) newCity = prefs.getString("city", "");
-        boolean keyChanged = !newKey.equals(prefs.getString("tmdb_key", ""));
+    /** Salva a cidade e recarrega o que mudou. */
+    void applySettings(String newCity) {
         boolean cityChanged = !newCity.equals(prefs.getString("city", ""));
-        prefs.edit().putString("tmdb_key", newKey).putString("city", newCity).apply();
-        if (keyChanged) {
-            store.delete("trending");
-            store.delete("cinema");
-            trending = new ArrayList<>();
-            cinema = new ArrayList<>();
-            providerCache.clear();
-        }
+        prefs.edit().putString("city", newCity).remove("tmdb_key").apply();
         if (cityChanged) store.delete("weather");
         applyVisibility();
         showHero(0);
-        refresh(keyChanged || cityChanged);
-    }
-
-    /** Abre o recebimento pela rede: a pessoa cola a chave no navegador do celular/PC. */
-    void receiveFromPhone() {
-        final AlertDialog[] dlg = new AlertDialog[1];
-        final KeyServer srv = new KeyServer((k, c) -> ui.post(() -> {
-            applySettings(k, c.isEmpty() ? null : c);
-            if (dlg[0] != null) dlg[0].dismiss();
-            Toast.makeText(this, "Chave do TMDB recebida! Carregando filmes...", Toast.LENGTH_LONG).show();
-        }));
-        String ip = KeyServer.localIp();
-        try {
-            if (ip == null) throw new Exception("sem rede");
-            srv.start();
-        } catch (Exception e) {
-            Toast.makeText(this, "Não deu para abrir o recebimento pela rede.", Toast.LENGTH_LONG).show();
-            return;
-        }
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(px(28), px(16), px(28), px(8));
-        TextView a = text(16, MUTED, false);
-        a.setText("No celular ou PC conectado ao mesmo Wi-Fi, abra no navegador:");
-        TextView url = text(30, ACCENT, true);
-        url.setText("http://" + ip + ":" + KeyServer.PORT);
-        url.setPadding(0, px(14), 0, px(14));
-        TextView b = text(16, MUTED, false);
-        b.setText("e digite este código:");
-        TextView pin = text(44, TEXT, true);
-        pin.setText(srv.pin);
-        pin.setLetterSpacing(0.3f);
-        pin.setPadding(0, px(10), 0, px(10));
-        TextView c = text(14, MUTED, false);
-        c.setText("Cole a chave lá e toque em \"Enviar para a TV\". Esta janela fecha sozinha quando chegar.");
-        box.addView(a);
-        box.addView(url);
-        box.addView(b);
-        box.addView(pin);
-        box.addView(c);
-        dlg[0] = new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-                .setTitle("Receber pelo celular ou PC")
-                .setView(box)
-                .setNegativeButton("Fechar", null)
-                .create();
-        dlg[0].setOnDismissListener(d -> srv.stop());
-        dlg[0].show();
+        refresh(cityChanged);
     }
 
     CheckBox check(String label, String what) {

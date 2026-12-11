@@ -4,7 +4,7 @@
   "services": [
     {
       "name": "com.lisinho.lg.service",
-      "description": "Busca de dados e recebimento da chave pelo celular"
+      "description": "Busca de dados para o app"
     }
   ]
 }

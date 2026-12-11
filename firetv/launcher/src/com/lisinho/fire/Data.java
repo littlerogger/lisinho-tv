@@ -221,25 +221,21 @@ final class Data {
 
     static final String IMG = "https://image.tmdb.org/t/p/";
 
-    /** Ponte do Lisinho no Vercel: busca no TMDB com a chave do projeto (para quem não pôs chave própria). */
+    /** Ponte do Lisinho no Vercel: busca no TMDB com a chave do projeto, guardada só no painel do Vercel. */
     static final String TMDB_PROXY = "https://lisinho.vercel.app/api/tmdb?path=";
 
-    private static String tmdb(String key, String path) throws Exception {
-        if (key == null || key.isEmpty()) return Net.text(TMDB_PROXY + URLEncoder.encode(path, "UTF-8"), null);
-        boolean bearer = key.startsWith("eyJ");
-        String url = "https://api.themoviedb.org/3/" + path + (path.contains("?") ? "&" : "?")
-                + "language=pt-BR" + (bearer ? "" : "&api_key=" + key);
-        return Net.text(url, bearer ? key : null);
+    private static String tmdb(String path) throws Exception {
+        return Net.text(TMDB_PROXY + URLEncoder.encode(path, "UTF-8"), null);
     }
 
-    static String fetchTrending(Net.Store st, String key) throws Exception {
-        String s = tmdb(key, "trending/all/week");
+    static String fetchTrending(Net.Store st) throws Exception {
+        String s = tmdb("trending/all/week");
         st.write("trending", s);
         return s;
     }
 
-    static String fetchCinema(Net.Store st, String key) throws Exception {
-        String s = tmdb(key, "movie/now_playing?region=BR");
+    static String fetchCinema(Net.Store st) throws Exception {
+        String s = tmdb("movie/now_playing?region=BR");
         st.write("cinema", s);
         return s;
     }
@@ -270,10 +266,10 @@ final class Data {
     }
 
     /** Streamings por assinatura no Brasil onde o título está disponível. */
-    static List<Provider> providers(String key, Title t) {
+    static List<Provider> providers(Title t) {
         List<Provider> out = new ArrayList<>();
         try {
-            JSONObject br = new JSONObject(tmdb(key, t.type + "/" + t.id + "/watch/providers"))
+            JSONObject br = new JSONObject(tmdb(t.type + "/" + t.id + "/watch/providers"))
                     .getJSONObject("results").optJSONObject("BR");
             if (br == null) return out;
             JSONArray fr = br.optJSONArray("flatrate");

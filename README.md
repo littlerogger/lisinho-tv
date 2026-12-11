@@ -196,7 +196,7 @@ copy config.example.ps1 config.local.ps1   # ajuste os caminhos do SDK e do JDK
 
 ## 🔒 Privacidade
 
-- 🔑 **Filmes e séries funcionam sem configurar nada.** As TVs buscam pela ponte do Lisinho no Vercel (`docs/api/tmdb.js`), que usa a chave do projeto guardada no painel do Vercel, nunca no código. Quem preferir pode usar a própria chave do TMDB: digite na TV ou mande pelo celular, numa pagininha na sua rede local.
+- 🔑 **Filmes e séries funcionam sem configurar nada.** As TVs buscam pela ponte do Lisinho no Vercel (`docs/api/tmdb.js`), que usa a chave do projeto guardada no painel do Vercel, nunca no código.
 - 🚫 Nada de chaves, senhas ou tokens no repositório. O IP da TV nos scripts é só um exemplo (`192.168.x.x`).
 - 📍 A cidade do clima é descoberta pela conexão e não fica salva em lugar nenhum fora da TV.
 
@@ -216,7 +216,7 @@ lisinho-tv/
 │   └── debloat/        # Scripts p/ desativar apps da Amazon
 ├── webos/              # Launcher LG (webOS)
 │   ├── app/            # Interface (HTML/JS/CSS + ícones)
-│   └── service/        # Serviço de apoio (proxy/chave)
+│   └── service/        # Serviço de apoio (busca de dados)
 └── docs/               # Página do projeto e capturas de tela
     └── api/tmdb.js     # Ponte para o TMDB no Vercel (a chave fica no painel)
 ```

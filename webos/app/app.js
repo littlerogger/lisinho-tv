@@ -207,16 +207,11 @@ var GENRES = { 28: 'Ação', 12: 'Aventura', 16: 'Animação', 35: 'Comédia', 8
   878: 'Ficção científica', 53: 'Suspense', 10752: 'Guerra', 37: 'Faroeste', 10759: 'Ação e aventura',
   10765: 'Ficção e fantasia', 10768: 'Guerra e política', 10764: 'Reality', 10762: 'Infantil', 10766: 'Novela' };
 
-/* Sem chave própria, usa a ponte do Lisinho no Vercel (busca no TMDB com a chave do projeto). */
+/* Ponte do Lisinho no Vercel: busca no TMDB com a chave do projeto, guardada só no painel do Vercel. */
 var TMDB_PROXY = 'https://lisinho.vercel.app/api/tmdb?path=';
 
 function tmdb(path) {
-  var key = pref('tmdb', '').trim();
-  if (!key) return getJSON(TMDB_PROXY + encodeURIComponent(path));
-  var bearer = key.indexOf('eyJ') === 0;
-  var url = 'https://api.themoviedb.org/3/' + path + (path.indexOf('?') >= 0 ? '&' : '?') + 'language=pt-BR'
-    + (bearer ? '' : '&api_key=' + encodeURIComponent(key));
-  return getJSON(url, bearer ? key : null);
+  return getJSON(TMDB_PROXY + encodeURIComponent(path));
 }
 
 function titles(j, defType) {
@@ -239,7 +234,7 @@ function loadMovies() {
     store('trending', r[0]); store('cinema', r[1]);
     trending = titles(r[0], 'movie'); cinema = titles(r[1], 'movie');
     renderMovies();
-  }).catch(function (e) { console.log('tmdb', e); if (pref('tmdb', '') && String(e).indexOf('401') >= 0) toast('A chave do TMDB não foi aceita. Confira em Ajustes.'); });
+  }).catch(function (e) { console.log('tmdb', e); });
 }
 
 /* ================================================================ ESPN: futebol e NBA */
@@ -712,18 +707,11 @@ function closeDetail() {
 
 /* ================================================================ ajustes */
 
-var keySub = null;
-
 function openSettings() {
   var s = $('settings');
   s.innerHTML = '';
   var p = el('div', 'panel');
   p.appendChild(el('h1', null, 'Ajustes'));
-  p.appendChild(el('label', null, 'Chave do TMDB (opcional: os filmes e séries já funcionam sem ela)'));
-  var key = el('input');
-  key.value = pref('tmdb', '');
-  key.placeholder = 'Vazio = usar a do Lisinho';
-  p.appendChild(focusable(key, function () { key.focus(); }));
   p.appendChild(el('label', null, 'Cidade do clima (vazio = detectar pela internet)'));
   var city = el('input');
   city.value = pref('city', '');
@@ -744,12 +732,9 @@ function openSettings() {
     appChecks.appendChild(focusable(c, function () { c.classList.toggle('on'); c.classList.toggle('off'); }));
   });
   p.appendChild(appChecks);
-  var recv = el('div', 'recv hidden');
-  p.appendChild(recv);
   var btns = el('div', 'btns');
-  btns.appendChild(focusable(el('div', 'btn', '📱  Receber pelo celular/PC'), function () { startReceiver(recv, key, city); }));
   btns.appendChild(focusable(el('div', 'btn', 'Salvar'), function () {
-    setPref('tmdb', key.value.trim());
+    try { localStorage.removeItem('p_tmdb'); } catch (e) { }
     setPref('city', city.value.trim());
     checks.querySelectorAll('.chk').forEach(function (c) { setPref(c.dataset.k, c.classList.contains('on') ? '1' : '0'); });
     appChecks.querySelectorAll('.chk').forEach(function (c) { setAppPref(c.dataset.app, c.classList.contains('on') ? 1 : 0); });
@@ -763,30 +748,10 @@ function openSettings() {
   p.appendChild(btns);
   s.appendChild(p);
   s.classList.remove('hidden');
-  setFocus(key.value ? btns.children[1] : btns.firstChild);
-}
-
-function startReceiver(box, keyInput, cityInput) {
-  box.classList.remove('hidden');
-  box.textContent = 'Ligando o receptor…';
-  if (keySub) { try { keySub.cancel(); } catch (e) { } }
-  keySub = luna(SERVICE + '/receive', { subscribe: true }, function (r) {
-    if (!r.returnValue) { box.textContent = 'Não deu para ligar o receptor (' + (r.errorText || 'erro') + '). Digite a chave no campo acima.'; return; }
-    if (r.url) {
-      box.innerHTML = 'No celular ou PC (mesmo Wi-Fi), abra <b>' + r.url + '</b><br>e use o código <b>' + r.pin + '</b>';
-    }
-    if (r.key) {
-      keyInput.value = r.key;
-      if (r.city) cityInput.value = r.city;
-      box.textContent = '✓ Chave recebida! Agora é só escolher Salvar.';
-      try { keySub.cancel(); } catch (e) { }
-      keySub = null;
-    }
-  });
+  setFocus(btns.firstChild);
 }
 
 function closeSettings() {
-  if (keySub) { try { keySub.cancel(); } catch (e) { } keySub = null; luna(SERVICE + '/stop', {}, null); }
   $('settings').classList.add('hidden');
   $('settings').innerHTML = '';
   setFocus(cameFromOrganize ? R.apps.track.firstChild : $('topActions').firstChild);

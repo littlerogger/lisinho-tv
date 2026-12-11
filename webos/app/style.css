@@ -136,8 +136,6 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 .chk.off { opacity: .5; }
 .chk.focus { background: #eceff4; color: #0b0f17; opacity: 1; transform: scale(1.05); box-shadow: none; }
 .panel .btns { margin-top: 34px; }
-.recv { margin-top: 22px; font-size: 22px; line-height: 1.5; background: #0f1520; border-radius: 14px; padding: 18px 22px; }
-.recv b { color: #4fc3f7; font-size: 28px; }
 
 #toast { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 40;
   background: rgba(236,239,244,.96); color: #0b0f17; font-size: 24px; padding: 16px 30px; border-radius: 14px;

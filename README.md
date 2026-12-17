@@ -165,7 +165,7 @@ ares-install -d tv com.lisinho.lg_*.ipk
 
 Para virar a **tela inicial de verdade** (botão Home), a TV precisa de root com o [Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) e do app [Home Chooser](https://github.com/webosbrew/home-chooser). O `appinfo.json` já declara `"appCategory": ["home"]`, que é o que o Home Chooser exige.
 
-**Ícones dos apps:** na primeira vez que o Lisinho abrir, a TV pergunta se ele pode acessá-la. Aceite com o controle: assim ele recebe a lista de apps instalados com os ícones originais, e um app instalado depois aparece sozinho (fica nos Ajustes para você escolher se vai para "Seus apps"). Se recusar, ele usa uma lista padrão com cores e nomes; para perguntar de novo, use **Atualizar** no topo.
+**Ícones dos apps:** na primeira vez que o Lisinho abrir, a TV pergunta se ele pode acessá-la. Aceite com o controle: assim ele recebe a lista de apps instalados com os ícones originais, e um app instalado depois aparece sozinho (fica nos Ajustes para você escolher se vai para "Seus apps"). Se recusar, ele usa uma lista padrão com cores e nomes; para perguntar de novo, use **Atualizar**, em **Opções**, no fim da tela.
 
 </details>
 

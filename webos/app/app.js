@@ -544,7 +544,9 @@ function buildMain() {
   R.cine = section('Nos cinemas');
   R.foot = section('Futebol');
   R.nba = section('NBA');
-  [R.apps, R.trend, R.cine, R.foot, R.nba].forEach(function (r) { rowsBox.appendChild(r); });
+  R.opts = section('Opções');          // botões no fim da página, igual ao Fire TV
+  R.opts.track.id = 'topActions';
+  [R.apps, R.trend, R.cine, R.foot, R.nba, R.opts].forEach(function (r) { rowsBox.appendChild(r); });
 
   heroNav = focusable(el('div'), function () { var t = trending[heroIdx]; if (t) showDetail(t, false); });
   heroNav.id = 'heroNav';
@@ -558,9 +560,9 @@ function buildMain() {
   ta.appendChild(focusable(act('📺', 'TV ao vivo'), function () { launch('com.webos.app.livetv'); }));
 }
 
-/* botãozinho discreto do topo (ícone + rótulo) */
+/* botão da fileira "Opções" (ícone + rótulo) */
 function act(icon, label) {
-  var b = el('div', 'act');
+  var b = el('div', 'pill act');
   b.appendChild(el('span', 'ai', icon));
   b.appendChild(el('span', 'al', label));
   return b;

@@ -365,7 +365,17 @@ public class MainActivity extends Activity {
         date.setPadding(0, px(4), 0, 0);
         timeBox.addView(clock);
         timeBox.addView(date);
-        head.addView(timeBox, new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(timeBox, new LinearLayout.LayoutParams(-2, -2));
+
+        // marca d'água no meio do topo: "lisinho | fire tv"
+        head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        ImageView brand = new ImageView(this);   // uma imagem só (res/drawable-nodpi/brand.png)
+        brand.setImageResource(getResources().getIdentifier("brand", "drawable", getPackageName()));
+        brand.setAdjustViewBounds(true);
+        brand.setAlpha(0.6f);
+        brand.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        head.addView(brand, new LinearLayout.LayoutParams(-2, px(19)));
+        head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
 
         weatherBox = new LinearLayout(this);
         weatherBox.setOrientation(LinearLayout.HORIZONTAL);

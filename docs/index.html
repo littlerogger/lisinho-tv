@@ -10,10 +10,17 @@
 <meta property="og:description" content="A tela inicial que a sua TV merecia. TV Box, Fire TV e TV LG.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://lisinho.vercel.app/screenshots/firetv-home.jpg">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="900">
+<meta property="og:image:alt" content="Tela inicial do Lisinho TV com relógio, clima, destaque da semana e apps">
+<meta property="og:url" content="https://lisinho.vercel.app/">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://lisinho.vercel.app/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='6' width='26' height='17' rx='5' fill='none' stroke='%23e9e9ef' stroke-width='3'/%3E%3Cpath d='M11 28h10' stroke='%23e9e9ef' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#050506; --bg2:#0b0b0e; --card:#0e0e12; --card2:#131318;
@@ -24,7 +31,7 @@
     --r:24px; --max:1180px;
   }
   *{box-sizing:border-box}
-  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+  html{scroll-behavior:smooth;scroll-padding-top:80px;-webkit-text-size-adjust:100%}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;
     line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
   img{display:block;max-width:100%;height:auto}
@@ -111,7 +118,7 @@
 
   .weather{margin:6px 0 auto;border-radius:18px;padding:18px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
   .weather .now{display:flex;align-items:center;gap:14px}
-  .weather .ico{font-size:2.4rem;line-height:1}
+  .weather .wico{font-size:2.4rem;line-height:1}
   .weather .deg{font:700 2.6rem Manrope,sans-serif;letter-spacing:-.04em;line-height:1}
   .weather .city{color:var(--mut);font-size:.85rem}
   .days{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:16px;text-align:center;font-size:.78rem}
@@ -228,8 +235,8 @@
   .cap h3{font-size:clamp(1.4rem,2.6vw,2rem)}
   .cap p{color:#c4c4cf;margin-top:6px;font-size:.95rem}
   .dots{display:flex;gap:6px;margin-top:16px}
-  .dots button{width:22px;height:4px;border-radius:4px;border:0;background:rgba(255,255,255,.25);cursor:pointer;padding:0;transition:background .3s,width .3s}
-  .dots button.on{background:#fff;width:34px}
+  .dots button{width:22px;height:24px;padding:10px 0;background-clip:content-box;border-radius:4px;border:0;background-color:rgba(255,255,255,.25);cursor:pointer;transition:background .3s,width .3s}
+  .dots button.on{background-color:#fff;width:34px}
   @media (max-width:640px){
     .slides{aspect-ratio:16/9}.slides::after{display:none}
     .arrow{width:36px;height:36px}.arrow.prev{left:10px}.arrow.next{right:10px}
@@ -279,14 +286,14 @@
   .fgrid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:40px}
   @media (max-width:700px){.fgrid{grid-template-columns:1fr 1fr}.fgrid>div:first-child{grid-column:1/-1}}
   footer p{color:var(--mut);font-size:.92rem;margin-top:14px;max-width:40ch}
-  footer h4{margin:0 0 14px;font:600 .78rem Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+  footer h3{margin:0 0 14px;font:600 .78rem Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase}
   footer ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:.92rem}
   footer ul a{color:var(--mut);transition:color .2s}
   footer ul a:hover{color:#fff}
   .fbot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:60px;padding-top:26px;border-top:1px solid var(--line);
     font:600 .78rem Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase}
   .fbot a,.fbot em{font-style:normal;background:var(--glow);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .tmdb{margin-top:18px;font-size:.75rem;color:var(--dim)}
+  .tmdb{margin-top:18px;font-size:.75rem;color:var(--mut)}
 
   /* ---------- revelar ao rolar (só com JS; sem JS tudo aparece) ---------- */
   .js .rv{opacity:0;transform:translateY(26px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
@@ -327,13 +334,13 @@
       <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="3" y="6" width="26" height="17" rx="5" stroke="currentColor" stroke-width="2.6"/><path d="M11 27.5h10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
       <span>lisinho<b>.</b></span>
     </a>
-    <nav class="links">
+    <nav class="links" aria-label="Principal">
       <a href="#recursos">Recursos</a>
       <a href="#telas">Telas</a>
       <a href="#plataformas">Plataformas</a>
       <a href="https://github.com/littlerogger/lisinho-tv">GitHub</a>
       <a class="btn btn-white" href="https://github.com/littlerogger/lisinho-tv/releases/latest">Baixar
-        <svg viewBox="0 0 16 16" fill="none"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
     </nav>
   </div>
 </header>
@@ -347,7 +354,7 @@
     <p class="lead rv d1">Clima, filmes e séries em alta, futebol, NBA, notícias e os seus apps favoritos numa tela limpa, rápida e feita para o controle remoto.</p>
     <div class="cta rv d2">
       <a class="btn btn-white" href="https://github.com/littlerogger/lisinho-tv/releases/latest">Baixar grátis
-        <svg viewBox="0 0 16 16" fill="none"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       <a class="btn btn-ghost" href="#recursos">Ver recursos</a>
     </div>
     <div class="chips rv d3">
@@ -386,13 +393,13 @@
       </article>
 
       <article class="card c-weather rv d1">
-        <div class="weather" aria-label="Exemplo do widget de clima">
-          <div class="now"><span class="ico">🌙</span><div><div class="deg">25°</div><div class="city">Sua cidade · Poucas nuvens</div></div></div>
+        <div class="weather" role="group" aria-label="Exemplo do widget de clima">
+          <div class="now"><span class="wico" aria-hidden="true">🌙</span><div><div class="deg">25°</div><div class="city">Sua cidade · Poucas nuvens</div></div></div>
           <div class="days">
-            <div><span>Hoje</span><i>🌧️</i>31° 22°<br><b>57%</b></div>
-            <div><span>Qua</span><i>🌦️</i>29° 23°<br><b>18%</b></div>
-            <div><span>Qui</span><i>🌦️</i>33° 22°<br><b>35%</b></div>
-            <div><span>Sex</span><i>⛈️</i>36° 25°<br><b>61%</b></div>
+            <div><span>Hoje</span><i aria-hidden="true">🌧️</i>31° 22°<br><b>57%</b></div>
+            <div><span>Qua</span><i aria-hidden="true">🌦️</i>29° 23°<br><b>18%</b></div>
+            <div><span>Qui</span><i aria-hidden="true">🌦️</i>33° 22°<br><b>35%</b></div>
+            <div><span>Sex</span><i aria-hidden="true">⛈️</i>36° 25°<br><b>61%</b></div>
           </div>
         </div>
         <div class="txt">
@@ -538,8 +545,8 @@
           <img src="screenshots/webos-home.jpg" alt="TV LG: tela inicial" loading="lazy">
           <img src="screenshots/firetv-posters.jpg" alt="Fire TV: em alta e nos cinemas" loading="lazy">
           <img src="screenshots/firetv-esportes.jpg" alt="Fire TV: futebol e NBA" loading="lazy">
-          <button class="arrow prev" aria-label="Anterior"><svg viewBox="0 0 16 16" fill="none"><path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-          <button class="arrow next" aria-label="Próxima"><svg viewBox="0 0 16 16" fill="none"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="arrow prev" aria-label="Anterior"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="arrow next" aria-label="Próxima"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
         <div class="cap">
           <h3 id="capT">Mais rápido. Mais limpo. Mais seu.</h3>
@@ -584,7 +591,7 @@
       <p>Baixe o APK ou o IPK, instale em poucos minutos e deixe a sua TV com a sua cara.</p>
       <div class="cta">
         <a class="btn btn-white" href="https://github.com/littlerogger/lisinho-tv/releases/latest">Baixar a última versão
-          <svg viewBox="0 0 16 16" fill="none"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         <a class="btn btn-ghost" href="https://github.com/littlerogger/lisinho-tv#-instalar">Como instalar</a>
       </div>
     </div>
@@ -597,7 +604,7 @@
   <div class="wrap">
     <div class="fgrid">
       <div>
-        <a class="logo" href="#top">
+        <a class="logo" href="#top" aria-label="Lisinho TV, voltar ao início">
           <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="3" y="6" width="26" height="17" rx="5" stroke="currentColor" stroke-width="2.6"/><path d="M11 27.5h10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
           <span>lisinho<b>.</b></span>
         </a>
@@ -605,7 +612,7 @@
         <p class="tmdb">Dados: TMDB · ESPN · g1 · Open-Meteo. Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</p>
       </div>
       <div>
-        <h4>Explorar</h4>
+        <h3>Explorar</h3>
         <ul>
           <li><a href="#top">Início</a></li>
           <li><a href="#recursos">Recursos</a></li>
@@ -614,7 +621,7 @@
         </ul>
       </div>
       <div>
-        <h4>Projeto</h4>
+        <h3>Projeto</h3>
         <ul>
           <li><a href="https://github.com/littlerogger/lisinho-tv">GitHub</a></li>
           <li><a href="https://github.com/littlerogger/lisinho-tv/releases/latest">Downloads</a></li>
@@ -670,7 +677,7 @@
   var shots = [].slice.call(document.querySelectorAll('#pinScreen img'));
   function activate(i){
     steps.forEach(function(s,k){ s.classList.toggle('on', k === i); });
-    shots.forEach(function(s,k){ s.classList.toggle('on', k === i); });
+    shots.forEach(function(s,k){ s.classList.toggle('on', k === i); s.setAttribute('aria-hidden', k === i ? 'false' : 'true'); });
   }
   if ('IntersectionObserver' in window){
     var so = new IntersectionObserver(function(es){
@@ -698,12 +705,21 @@
   });
   function go(i){
     cur = (i + imgs.length) % imgs.length;
-    imgs.forEach(function(im,k){ im.classList.toggle('on', k === cur); });
-    [].forEach.call(dots.children, function(d,k){ d.classList.toggle('on', k === cur); });
+    imgs.forEach(function(im,k){ im.classList.toggle('on', k === cur); im.setAttribute('aria-hidden', k === cur ? 'false' : 'true'); });
+    [].forEach.call(dots.children, function(d,k){
+      d.classList.toggle('on', k === cur);
+      if (k === cur) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');
+    });
     document.getElementById('capT').textContent = caps[cur][0];
     document.getElementById('capP').textContent = caps[cur][1];
   }
-  function restart(){ clearInterval(timer); if (!reduce) timer = setInterval(function(){ go(cur+1); }, 5000); }
+  // troca sozinho, mas pausa com o mouse em cima, com foco do teclado ou com a aba escondida
+  var paused = false;
+  function restart(){ clearInterval(timer); if (!reduce) timer = setInterval(function(){ if (!paused && !document.hidden) go(cur+1); }, 5000); }
+  car.addEventListener('mouseenter', function(){ paused = true; });
+  car.addEventListener('mouseleave', function(){ paused = false; });
+  car.addEventListener('focusin', function(){ paused = true; });
+  car.addEventListener('focusout', function(){ paused = false; });
   car.querySelector('.prev').onclick = function(){ go(cur-1); restart(); };
   car.querySelector('.next').onclick = function(){ go(cur+1); restart(); };
   go(0); restart();

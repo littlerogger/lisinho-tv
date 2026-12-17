@@ -352,9 +352,69 @@ function showNews() {
 
 /* ================================================================ apps */
 
-/* A webOS não deixa apps de fora listarem o que está instalado. Então: lista de apps conhecidos
- * (com os IDs alternativos de cada um); o usuário escolhe em Ajustes quais aparecem, e se um app
- * não existir na TV, o bloco some sozinho na primeira tentativa de abrir. */
+/* A webOS não deixa apps de fora chamarem o listApps direto. O caminho é o canal de controle
+ * remoto da própria TV (porta 3000, o mesmo dos apps de controle pelo celular): na primeira vez a TV
+ * pergunta se o Lisinho pode acessar, e depois entrega a lista instalada com os ícones originais.
+ * Se a pessoa recusar (ou a TV não responder), fica a lista fixa KNOWN abaixo, com os IDs
+ * alternativos de cada app; se um app não existir na TV, o bloco some na primeira tentativa de abrir. */
+var SSAP_MANIFEST = { manifestVersion: 1, appVersion: '1.0', appId: 'com.lisinho.lg', vendorId: 'lisinho',
+  localizedAppNames: { '': 'Lisinho' }, permissions: ['READ_INSTALLED_APPS', 'LAUNCH'] };
+// apps de sistema ou de manutenção que não fazem sentido em "Seus apps" (continuam nos Ajustes)
+var TV_SKIP = /^(com\.lisinho\.lg|org\.webosbrew\.|com\.pirate\.)/;
+
+function tvAppsCached() {
+  try { return JSON.parse(localStorage.getItem('tv_apps')) || null; } catch (e) { return null; }
+}
+
+/** Pede à TV a lista de apps instalados (com ícones). cb(lista) ou cb(null) se não der. */
+function fetchTvApps(cb) {
+  var ws, done = false;
+  function end(v) { if (done) return; done = true; try { ws && ws.close(); } catch (e) { } cb(v); }
+  try { ws = new WebSocket('ws://127.0.0.1:3000'); } catch (e) { return end(null); }
+  // tempo largo: na primeira vez a pessoa precisa aceitar a pergunta na tela
+  setTimeout(function () { end(null); }, 60000);
+  ws.onopen = function () {
+    var p = { forcePairing: false, pairingType: 'PROMPT', manifest: SSAP_MANIFEST };
+    var key = localStorage.getItem('ssap_key');
+    if (key) p['client-key'] = key;
+    ws.send(JSON.stringify({ type: 'register', id: 'reg', payload: p }));
+  };
+  ws.onmessage = function (m) {
+    var d; try { d = JSON.parse(m.data); } catch (e) { return; }
+    if (d.type === 'error' && d.id === 'reg') {
+      localStorage.setItem('ssap_denied', '1'); // recusou: não pergunta de novo sozinho
+      return end(null);
+    }
+    if (d.type === 'registered') {
+      if (d.payload && d.payload['client-key']) localStorage.setItem('ssap_key', d.payload['client-key']);
+      localStorage.removeItem('ssap_denied');
+      ws.send(JSON.stringify({ type: 'request', id: 'lp', uri: 'ssap://com.webos.applicationManager/listLaunchPoints' }));
+    }
+    if (d.id === 'lp' && d.type !== 'registered') {
+      var lp = (d.payload && d.payload.launchPoints) || [];
+      if (!lp.length) return end(null);
+      end(lp.map(function (a) {
+        return { id: a.id, title: a.title, icon: a.extraLargeIcon || a.largeIcon || a.icon || null,
+          bg: a.bgColor || null, sys: !!a.systemApp };
+      }));
+    }
+  };
+  ws.onerror = function () { end(null); };
+}
+
+/** Atualiza a lista da TV em segundo plano; só redesenha se algo mudou.
+ * force = veio do botão Atualizar (pergunta de novo mesmo se a pessoa já recusou). */
+function syncTvApps(force) {
+  if (!force && localStorage.getItem('ssap_denied')) return;
+  fetchTvApps(function (list) {
+    if (!list) return;
+    var s = JSON.stringify(list);
+    if (s === localStorage.getItem('tv_apps')) return;
+    localStorage.setItem('tv_apps', s);
+    if (organizing) return;
+    loadApps(renderApps);
+  });
+}
 var KNOWN = [
   [['com.meuiptv.app'], 'RTV', '#e53935', 1],
   [['youtube.leanback.v4'], 'YouTube', '#ff0000', 1],
@@ -383,9 +443,27 @@ function appPrefs() {
 function setAppPref(id, v) { var p = appPrefs(); p[id] = v; localStorage.setItem('p_apps', JSON.stringify(p)); }
 function appShownId(id, def) { var p = appPrefs(); return p[id] != null ? !!p[id] : def; }
 
-/* Lista de apps: usa a lista real da TV (apps-data.js, com ícones originais) se existir;
- * senão cai na lista fixa KNOWN (com cores e nome). */
+/* Lista de apps, nesta ordem:
+ * 1) a lista que a própria TV entregou (ícones originais, sempre em dia);
+ * 2) apps-data.js, a lista pessoal opcional (com ícones), se existir;
+ * 3) a lista fixa KNOWN (com cores e nome). */
 function appList() {
+  var tv = tvAppsCached();
+  if (tv && tv.length) {
+    var personal = window.LISINHO_APPS && window.LISINHO_APPS.length ? window.LISINHO_APPS.map(function (a) { return a.id; }) : null;
+    var list = tv.filter(function (a) { return !TV_SKIP.test(a.id); }).map(function (a) {
+      // quem já tem lista pessoal continua vendo os mesmos apps; os outros aparecem nos Ajustes
+      var def = personal ? personal.indexOf(a.id) >= 0 : !a.sys;
+      return { ids: [a.id], id: a.id, name: a.title, icon: a.icon, color: a.bg || '#1c2433', bg: a.bg, def: def };
+    });
+    // entradas de TV/HDMI não vêm na lista da TV: completa com as da lista fixa
+    KNOWN.forEach(function (k) {
+      if (!/^com\.webos\.app\.(livetv|hdmi\d)$/.test(k[0][0])) return;
+      if (list.some(function (a) { return a.id === k[0][0]; })) return;
+      list.push({ ids: k[0], id: k[0][0], name: k[1], color: k[2], icon: null, def: personal ? personal.indexOf(k[0][0]) >= 0 : !!k[3] });
+    });
+    return list;
+  }
   if (window.LISINHO_APPS && window.LISINHO_APPS.length) {
     return window.LISINHO_APPS.map(function (a) {
       return { ids: [a.id], id: a.id, name: a.title || a.name || a.id, icon: a.icon || null, color: '#1c2433', def: true };
@@ -496,6 +574,7 @@ function renderApps() {
     c.dataset.k = 'app:' + a.id;
     if (a.icon) {
       c.classList.add('hasIcon');
+      if (a.bg) c.style.background = a.bg; // cor de fundo que o próprio app definiu
       var img = new Image();
       img.onerror = function () { c.classList.remove('hasIcon'); c.innerHTML = ''; c.style.background = a.color || '#1c2433'; c.textContent = a.name; };
       img.src = a.icon;
@@ -930,6 +1009,7 @@ function refreshAll(force) {
   if (due('football', anyLive(football) ? 2 * 60000 : 15 * 60000, force)) { if (on('football')) loadFootball(); else renderSports(); }
   if (due('nba', anyLive(nba) ? 2 * 60000 : 15 * 60000, force)) { if (on('nba')) loadNba(); else renderSports(); }
   if (due('news', 20 * 60000, force)) loadNews();
+  if (due('tvapps', 6 * 3600000, force)) syncTvApps(force);
 }
 
 function fromCache() {

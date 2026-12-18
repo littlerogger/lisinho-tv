@@ -394,7 +394,12 @@ function fetchTvApps(cb) {
       var lp = (d.payload && d.payload.launchPoints) || [];
       if (!lp.length) return end(null);
       end(lp.map(function (a) {
-        return { id: a.id, title: a.title, icon: a.extraLargeIcon || a.largeIcon || a.icon || null,
+        // Apps da loja da LG às vezes vêm com o ícone grande como caminho interno da TV
+        // (/media/cryptofs/...), que o Lisinho não pode abrir. Endereços http (servidos pela
+        // própria TV) vêm primeiro; o resto fica de reserva.
+        var c = [a.extraLargeIcon, a.largeIcon, a.icon].filter(function (u, i, l) { return u && l.indexOf(u) === i; });
+        var icons = c.filter(function (u) { return /^https?:/.test(u); }).concat(c.filter(function (u) { return !/^https?:/.test(u); }));
+        return { id: a.id, title: a.title, icon: icons[0] || null, icons: icons,
           bg: a.bgColor || null, sys: !!a.systemApp };
       }));
     }
@@ -454,7 +459,7 @@ function appList() {
     var list = tv.filter(function (a) { return !TV_SKIP.test(a.id); }).map(function (a) {
       // quem já tem lista pessoal continua vendo os mesmos apps; os outros aparecem nos Ajustes
       var def = personal ? personal.indexOf(a.id) >= 0 : !a.sys;
-      return { ids: [a.id], id: a.id, name: a.title, icon: a.icon, color: a.bg || '#1c2433', bg: a.bg, def: def };
+      return { ids: [a.id], id: a.id, name: a.title, icon: a.icon, icons: a.icons, color: a.bg || '#1c2433', bg: a.bg, def: def };
     });
     // entradas de TV/HDMI não vêm na lista da TV: completa com as da lista fixa
     KNOWN.forEach(function (k) {
@@ -578,8 +583,12 @@ function renderApps() {
       c.classList.add('hasIcon');
       if (a.bg) c.style.background = a.bg; // cor de fundo que o próprio app definiu
       var img = new Image();
-      img.onerror = function () { c.classList.remove('hasIcon'); c.innerHTML = ''; c.style.background = a.color || '#1c2433'; c.textContent = a.name; };
-      img.src = a.icon;
+      var tries = (a.icons && a.icons.length ? a.icons : [a.icon]).slice();
+      img.onerror = function () {
+        if (tries.length) { img.src = tries.shift(); return; }   // tenta o próximo ícone da lista
+        c.classList.remove('hasIcon'); c.innerHTML = ''; c.style.background = a.color || '#1c2433'; c.textContent = a.name;
+      };
+      img.src = tries.shift();
       c.appendChild(img);
       c.appendChild(el('div', 'an', a.name));
     } else {
@@ -1005,13 +1014,17 @@ function due(k, ms, force) {
   return false;
 }
 
+var oldAppsTried = false;
 function refreshAll(force) {
   if (due('weather', 30 * 60000, force)) loadWeather();
   if (due('movies', 6 * 3600000, force)) { if (!on('movies')) renderMovies(); else loadMovies(); }
   if (due('football', anyLive(football) ? 2 * 60000 : 15 * 60000, force)) { if (on('football')) loadFootball(); else renderSports(); }
   if (due('nba', anyLive(nba) ? 2 * 60000 : 15 * 60000, force)) { if (on('nba')) loadNba(); else renderSports(); }
   if (due('news', 20 * 60000, force)) loadNews();
-  if (due('tvapps', 6 * 3600000, force)) syncTvApps(force);
+  // lista guardada no formato antigo (sem os ícones de reserva): busca de novo já
+  var old = !oldAppsTried && (tvAppsCached() || []).some(function (a) { return !a.icons; });
+  if (old) oldAppsTried = true;
+  if (due('tvapps', 6 * 3600000, force) || old) syncTvApps(force);
 }
 
 function fromCache() {

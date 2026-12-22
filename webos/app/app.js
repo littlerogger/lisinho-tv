@@ -311,7 +311,7 @@ function titles(j, defType) {
     var type = o.media_type || defType;
     if ((type !== 'movie' && type !== 'tv') || !o.poster_path) return;
     var date = o.release_date || o.first_air_date || '';
-    out.push({ id: o.id, type: type, title: o.title || o.name, overview: o.overview || '', poster: o.poster_path,
+    out.push({ id: o.id, type: type, title: o.title || o.name, original: o.original_title || o.original_name || '', overview: o.overview || '', poster: o.poster_path,
       backdrop: o.backdrop_path, year: date.substr(0, 4), rating: o.vote_average || 0, genres: o.genre_ids || [] });
   });
   return out;
@@ -1276,11 +1276,11 @@ function orderedApps(all) {
 }
 
 /** Abre o app; tenta os IDs alternativos; se nenhum existir, esconde o bloco. */
-function openApp(a, i) {
+function openApp(a, i, params) {
   i = i || 0;
-  luna('luna://com.webos.applicationManager/launch', { id: a.ids[i] }, function (r) {
+  luna('luna://com.webos.applicationManager/launch', params ? { id: a.ids[i], params: params } : { id: a.ids[i] }, function (r) {
     if (r && r.returnValue) { localStorage.setItem('id_' + a.name, a.ids[i]); return; }
-    if (i + 1 < a.ids.length) return openApp(a, i + 1);
+    if (i + 1 < a.ids.length) return openApp(a, i + 1, params);
     var err = (r && r.errorText) || '';
     if (/not|exist|found|install/i.test(err)) {
       setAppPref(a.id, 0);
@@ -1289,8 +1289,13 @@ function openApp(a, i) {
     } else toast('Não consegui abrir ' + a.name + (err ? ': ' + err : ''));
   });
 }
-function launch(id) {
-  openApp(find(apps, function (x) { return x.ids.indexOf(id) >= 0; }) || { ids: [id], name: id });
+/** Abre o RTV já na página do filme ou da série; quem procura na lista da pessoa é o RTV. */
+function openInRtv(t) {
+  closeAll();
+  launch(RTV, { abrir: { q: Date.now(), tipo: t.type === 'tv' ? 'serie' : 'filme', nome: t.title, original: t.original || '', ano: t.year, tmdb: t.id, capa: t.poster } });
+}
+function launch(id, params) {
+  openApp(find(apps, function (x) { return x.ids.indexOf(id) >= 0; }) || { ids: [id], name: id }, 0, params);
 }
 /** Quadrado do app: usa o primeiro ícone que a TV deixar abrir; sem ícone, o nome sobre a cor. */
 function appIcon(a, cls) {
@@ -1694,8 +1699,6 @@ function rainCard(r) {
 
 /* ================================================================ detalhe do filme ou da série */
 
-function rtvQuery(t) { var q = t.title.split(/:|\s[–-]\s|\(/)[0].trim(); return q.length < 2 ? t.title : q; }
-function rtvHint(t) { return 'No RTV: ' + (t.type === 'tv' ? 'Séries' : 'Filmes') + ', depois Buscar, e digite "' + rtvQuery(t) + '"'; }
 
 var PROVIDER_APPS = [
   [/netflix/i, ['netflix']], [/prime video/i, ['amazon']], [/disney/i, ['com.disney.disneyplus-prod']],
@@ -1733,7 +1736,7 @@ function openDetail(t) {
     add(tx, pv);
     var bt = el('div', 'btns');
     var hasRtv = apps.some(function (a) { return a.ids.indexOf(RTV) >= 0; });
-    if (hasRtv) add(bt, keyed(button('play', 'Abrir no RTV', function () { closeAll(); launch(RTV); toast(rtvHint(t), 9000); }), 'b:rtv'));
+    if (hasRtv) add(bt, keyed(button('play', 'Abrir no RTV', function () { openInRtv(t); }), 'b:rtv'));
     var used = {};
     ((f && f.provs) || []).forEach(function (p) {
       var a = appFor(p);
@@ -1744,7 +1747,6 @@ function openDetail(t) {
     if (f && f.trailer) add(bt, keyed(button(hasRtv || Object.keys(used).length ? 'tv' : 'play', 'Trailer', function () { openTrailer(f.trailer); }), 'b:tr'));
     add(bt, listButton(t), keyed(button('back', 'Voltar', closeOverlay), 'b:vo'));
     add(tx, bt);
-    if (hasRtv) add(tx, el('p', 'hint', rtvHint(t)));
     if (f && f.cast.length) {
       var cs = el('div', 'cast');
       f.cast.slice(0, 5).forEach(function (p) {

@@ -1263,29 +1263,43 @@ public class MainActivity extends Activity {
 
     boolean installed(String pkg) { for (App a : apps) if (a.pkg.equals(pkg)) return true; return false; }
 
-    void launch(App a) {
+    void launch(App a) { launch(a, null); }
+    void launch(App a, String ask) {
         prefs.edit().putInt("c_" + a.pkg, prefs.getInt("c_" + a.pkg, 0) + 1).apply();
-        open(new Intent(Intent.ACTION_MAIN).addCategory(a.category).setComponent(new ComponentName(a.pkg, a.cls))
-                .addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(a.category).setComponent(new ComponentName(a.pkg, a.cls))
+                .addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        if (ask != null) i.putExtra("rtv.abrir", ask);
+        open(i);
     }
     void open(Intent i) {
         try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         catch (Exception e) { say("Não foi possível abrir."); }
     }
 
-    /**
-     * Abre o RTV e mostra o que procurar. O RTV não aceita links diretos nem comandos de outro app, então a
-     * busca em si fica com a pessoa. Sugere a parte principal do nome ("Duna: Parte Três" vira "Duna"),
-     * porque o RTV nomeia diferente às vezes ("Parte 3", "[L]", "4K").
-     */
+    /** RTV antigo, que só abre no começo: a dica do que procurar ("Duna: Parte Três" vira "Duna"). */
     static String rtvHint(Data.Title t) {
         String q = t.title.split(":|\\s[–-]\\s|\\(")[0].trim();
         return "No RTV: " + ("tv".equals(t.type) ? "Séries" : "Filmes") + ", depois Buscar, e digite \"" + (q.length() < 2 ? t.title : q) + "\"";
     }
+    /** O RTV instalado sabe abrir direto a página de um título? (ele avisa isso no próprio manifesto) */
+    boolean rtvDirect() {
+        try {
+            Bundle m = getPackageManager().getApplicationInfo(RTV, PackageManager.GET_META_DATA).metaData;
+            return m != null && m.getInt("rtv.abrir") > 0;
+        } catch (Exception e) { return false; }
+    }
+    /** Abre o RTV já na página do filme ou da série; quem procura na lista da pessoa é o RTV. */
     void openInRtv(Data.Title t) {
-        final String msg = rtvHint(t);
+        boolean direct = rtvDirect();
+        String ask = "";
+        try {
+            ask = new JSONObject().put("q", System.currentTimeMillis()).put("tipo", "tv".equals(t.type) ? "serie" : "filme").put("nome", t.title)
+                    .put("original", t.original).put("ano", t.year).put("tmdb", t.id).put("capa", t.poster).toString();
+        } catch (JSONException ignored) { }
         closeAll();
-        for (App a : apps) if (a.pkg.equals(RTV)) { launch(a); break; }
+        for (App a : apps) if (a.pkg.equals(RTV)) { launch(a, direct ? ask : null); break; }
+        if (direct) return;
+        final String msg = rtvHint(t);
         Toast.makeText(getApplicationContext(), msg, Toast.LENGTH_LONG).show();   // aparece por cima do RTV
         ui.postDelayed(() -> Toast.makeText(getApplicationContext(), msg, Toast.LENGTH_LONG).show(), 3600);
     }

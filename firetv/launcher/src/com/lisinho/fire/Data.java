@@ -160,14 +160,14 @@ final class Data {
 
     static final class Title {
         int id;
-        String type, title, overview, poster, backdrop, year;
+        String type, title, original = "", overview, poster, backdrop, year;
         double rating;
         final List<Integer> genres = new ArrayList<>();
         String key() { return type + id; }
 
         /** Mesmo formato do TMDB, para guardar a "Minha lista" e reler com parseTitles. */
         JSONObject json() throws org.json.JSONException {
-            return new JSONObject().put("id", id).put("media_type", type).put("title", title).put("overview", overview)
+            return new JSONObject().put("id", id).put("media_type", type).put("title", title).put("original_title", original).put("overview", overview)
                     .put("poster_path", poster).put("backdrop_path", backdrop == null ? JSONObject.NULL : backdrop)
                     .put("release_date", year).put("vote_average", rating).put("genre_ids", new JSONArray(genres));
         }
@@ -255,6 +255,7 @@ final class Data {
             t.id = o.getInt("id");
             t.type = type;
             t.title = o.optString("title", o.optString("name"));
+            t.original = o.optString("original_title", o.optString("original_name"));
             t.overview = o.optString("overview");
             t.poster = o.optString("poster_path");
             t.backdrop = o.isNull("backdrop_path") ? null : o.optString("backdrop_path");

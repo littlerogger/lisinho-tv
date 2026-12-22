@@ -76,7 +76,7 @@ function slim(d, tv) {
     logo: pickLogo(list(d.images, 'logos')),
     trailer: pickTrailer(list(d.videos, 'results')),
     similar: list(d.recommendations, 'results').filter((r) => r.poster_path && r.backdrop_path).slice(0, 10).map((r) => ({
-      id: r.id, media_type: r.media_type || (tv ? 'tv' : 'movie'), title: r.title || r.name, overview: r.overview || '',
+      id: r.id, media_type: r.media_type || (tv ? 'tv' : 'movie'), title: r.title || r.name, original_title: r.original_title || r.original_name || '', overview: r.overview || '',
       poster_path: r.poster_path, backdrop_path: r.backdrop_path, vote_average: r.vote_average || 0,
       release_date: r.release_date || r.first_air_date || '', genre_ids: r.genre_ids || [],
     })),

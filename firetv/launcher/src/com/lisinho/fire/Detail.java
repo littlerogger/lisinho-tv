@@ -67,7 +67,7 @@ final class Detail extends Over {
         k.add(bt, cards.listButton(t), bt.getChildCount() > 0 ? 20 : 0);
         k.add(bt, backButton(), 20);
         k.add(b, bt, 24, -2, 68, 0);
-        if (rtv) k.add(b, k.text(MainActivity.rtvHint(t), 24, Kit.MUTED, k.b5), 16);
+        if (rtv && !a.rtvDirect()) k.add(b, k.text(MainActivity.rtvHint(t), 24, Kit.MUTED, k.b5), 16);
 
         if (f != null && !f.cast.isEmpty()) {
             LinearLayout cs = k.add(b, k.hbox(), 24, -2, 66, 0);

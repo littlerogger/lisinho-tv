@@ -39,6 +39,22 @@ final class Cards {
         c.setLayoutParams(new ViewGroup.LayoutParams(-2, k.px(68)));
         return c;
     }
+    /** Botão "Assistir no …" com o ícone do próprio app instalado, como os logos de "Assista em". */
+    Card appButton(String pkg, String label, String key, Runnable act) {
+        Card c = button("play", label, key, act);
+        try {
+            ImageView iv = k.image(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageDrawable(a.getPackageManager().getApplicationIcon(pkg));
+            iv.setBackground(k.round(Kit.TILE, 10));
+            iv.setClipToOutline(true);
+            LinearLayout b = (LinearLayout) c.getChildAt(0);
+            b.removeViewAt(0);
+            b.addView(iv, 0, new LinearLayout.LayoutParams(k.px(46), k.px(46)));
+            b.setPadding(k.px(14), 0, k.px(30), 0);
+        } catch (Exception ignored) { /* sem ícone: fica o triângulo */ }
+        return c;
+    }
+    Card rtvButton(final Data.Title t) { return appButton(MainActivity.RTV, "Assistir no RTV", "b:rtv", () -> a.openInRtv(t)); }
     /** Troca o ícone e o texto de um botão sem perder o foco. */
     void relabel(Card c, String icon, String label) {
         Card n = button(icon, label, c.key, null);

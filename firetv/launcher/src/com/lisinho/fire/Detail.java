@@ -55,12 +55,12 @@ final class Detail extends Over {
 
         LinearLayout bt = k.hbox();
         boolean rtv = a.installed(MainActivity.RTV);
-        if (rtv) k.add(bt, cards.button("play", "Abrir no RTV", "b:rtv", () -> a.openInRtv(t)), 0);
+        if (rtv) k.add(bt, cards.rtvButton(t), 0);
         Set<String> used = new HashSet<>();
         if (f != null) for (Data.Provider p : f.provs) {
             final MainActivity.App ap = a.appFor(p);
             if (ap == null || used.size() >= 2 || !used.add(ap.pkg)) continue;
-            k.add(bt, cards.button(bt.getChildCount() == 0 ? "play" : null, "Abrir no " + ap.label, "b:" + ap.pkg, () -> { a.closeAll(); a.launch(ap); }), bt.getChildCount() > 0 ? 20 : 0);
+            k.add(bt, cards.appButton(ap.pkg, "Assistir no " + ap.label, "b:" + ap.pkg, () -> { a.closeAll(); a.launch(ap); }), bt.getChildCount() > 0 ? 20 : 0);
         }
         if (f != null && f.trailer != null)
             k.add(bt, cards.button(bt.getChildCount() == 0 ? "play" : "tv", "Trailer", "b:tr", () -> a.openTrailer(f.trailer)), bt.getChildCount() > 0 ? 20 : 0);

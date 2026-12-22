@@ -176,6 +176,8 @@ body:not(.pointer) .po.focus .num { display: none; }
 .provs .src { font-size: 22px; }
 .dtTx .btns { margin-top: 26px; flex: none; }
 .dtTx .btns .bt { padding: 0 26px; }
+#heroBtns .app-bt, .dtTx .btns .app-bt { padding: 0 26px 0 12px; }
+.app-bt img { width: 46px; height: 46px; border-radius: 10px; margin-right: 14px; object-fit: cover; }
 .hint { font-size: 24px; color: #a9b2c1; margin-top: 14px; flex: none; }
 .cast { display: flex; margin-top: 26px; flex: none; }
 .cast > div { display: flex; align-items: center; margin-right: 34px; }

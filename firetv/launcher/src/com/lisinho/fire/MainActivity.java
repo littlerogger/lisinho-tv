@@ -901,14 +901,17 @@ public class MainActivity extends Activity {
         heroIdx = Math.floorMod(heroIdx, pool.size());
         final Data.Title t = pool.get(heroIdx);
         final Data.Ficha f = Data.FICHAS.get(t.key());
-        final String key = "hero:" + t.key(), full = key + (f != null ? "+" : "");
+        final boolean rtv = installed(RTV);
+        final String key = "hero:" + t.key() + (rtv ? "r" : ""), full = key + (f != null ? "+" : "");
         if (full.equals(infoKey)) return;
         infoKey = full;
         bgTitle(t);
         paintTitle(t, f);
         String keep = cur != null && cur.getParent() == heroBtns ? cur.key : null;
         heroBtns.removeAllViews();
-        if (f != null && f.trailer != null) k.add(heroBtns, cards.button("play", "Trailer", "b:tr", () -> openTrailer(f.trailer)), 0);
+        // "Assistir no RTV" é o botão principal do Lisinho: sempre o primeiro
+        if (rtv) k.add(heroBtns, cards.rtvButton(t), 0);
+        if (f != null && f.trailer != null) k.add(heroBtns, cards.button(rtv ? "tv" : "play", "Trailer", "b:tr", () -> openTrailer(f.trailer)), rtv ? 20 : 0);
         k.add(heroBtns, cards.button("info", "Detalhes", "b:de", () -> new Detail(this, t).show()), heroBtns.getChildCount() > 0 ? 20 : 0);
         k.add(heroBtns, cards.listButton(t), 20);
         for (int i = 0; i < pool.size(); i++) k.add(heroBtns, k.fill(k.round(i == heroIdx ? 0xFFFFFFFF : 0x52FFFFFF, 5)), i == 0 ? 38 : 10, i == heroIdx ? 30 : 10, 10, 0);

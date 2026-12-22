@@ -1337,6 +1337,21 @@ function setRowOn(id, v) {
 
 function focusable(e, act) { e.classList.add('f'); e._act = act; return e; }
 function button(icon, label, act) { return add(focusable(el('div', 'bt'), act), icon && ic(icon, 28), el('span', null, label)); }
+/** Botão "Assistir no …" com o ícone do próprio app, como os logos de "Assista em"; sem ícone, o triângulo. */
+function appButton(a, label, act) {
+  var b = button('play', label, act), tries = (a.icons && a.icons.length ? a.icons : [a.icon]).filter(Boolean), im = new Image();
+  if (!tries.length) return b;
+  im.alt = '';
+  im.onload = function () { b.replaceChild(im, b.firstChild); b.classList.add('app-bt'); };
+  im.onerror = function () { if (tries.length) im.src = tries.shift(); };
+  im.src = tries.shift();
+  return b;
+}
+/** "Assistir no RTV" é o botão principal do Lisinho: sempre o primeiro. Sem o RTV na TV, não aparece. */
+function rtvButton(t) {
+  var a = find(apps, function (x) { return x.ids.indexOf(RTV) >= 0; });
+  return a && keyed(appButton(a, 'Assistir no RTV', function () { openInRtv(t); }), 'b:rtv');
+}
 
 function buildMain() {
   focusable($('weather'), openWeather);
@@ -1575,14 +1590,15 @@ function renderHero() {
     return;
   }
   heroIdx = (heroIdx % pool.length + pool.length) % pool.length;
-  var t = pool[heroIdx], key = 'hero:' + tkey(t), f = fichas[tkey(t)] && fichas[tkey(t)].now, full = key + (f ? '+' : '');
+  var t = pool[heroIdx], rtv = rtvButton(t), key = 'hero:' + tkey(t) + (rtv ? 'r' : ''), f = fichas[tkey(t)] && fichas[tkey(t)].now, full = key + (f ? '+' : '');
   if (infoKey === full) return;
   infoKey = full;
   bgTitle(t);
   paintTitle(x, t, f);
   var keep = cur && bt.contains(cur) ? cur.dataset.k : null;
   bt.innerHTML = '';
-  if (f && f.trailer) add(bt, keyed(button('play', 'Trailer', function () { openTrailer(f.trailer); }), 'b:tr'));
+  if (rtv) add(bt, rtv);
+  if (f && f.trailer) add(bt, keyed(button(rtv ? 'tv' : 'play', 'Trailer', function () { openTrailer(f.trailer); }), 'b:tr'));
   add(bt, keyed(button('info', 'Detalhes', function () { openDetail(t); }), 'b:de'), listButton(t));
   var dots = el('div', 'dots');
   pool.forEach(function (_, i) { add(dots, el('i', i === heroIdx ? 'on' : null)); });
@@ -1735,14 +1751,14 @@ function openDetail(t) {
     } else add(pv, el('span', 'mu', f.failed ? 'Não deu para buscar onde assistir agora.' : inCinema(t) ? 'Em cartaz nos cinemas.' : 'Não está em streaming por assinatura no Brasil.'));
     add(tx, pv);
     var bt = el('div', 'btns');
-    var hasRtv = apps.some(function (a) { return a.ids.indexOf(RTV) >= 0; });
-    if (hasRtv) add(bt, keyed(button('play', 'Abrir no RTV', function () { openInRtv(t); }), 'b:rtv'));
+    var hasRtv = rtvButton(t);
+    if (hasRtv) add(bt, hasRtv);
     var used = {};
     ((f && f.provs) || []).forEach(function (p) {
       var a = appFor(p);
       if (!a || used[a.id] || Object.keys(used).length >= 2) return;
       used[a.id] = 1;
-      add(bt, keyed(button(hasRtv ? null : 'play', 'Abrir no ' + a.name, function () { closeAll(); openApp(a); }), 'b:' + a.id));
+      add(bt, keyed(appButton(a, 'Assistir no ' + a.name, function () { closeAll(); openApp(a); }), 'b:' + a.id));
     });
     if (f && f.trailer) add(bt, keyed(button(hasRtv || Object.keys(used).length ? 'tv' : 'play', 'Trailer', function () { openTrailer(f.trailer); }), 'b:tr'));
     add(bt, listButton(t), keyed(button('back', 'Voltar', closeOverlay), 'b:vo'));

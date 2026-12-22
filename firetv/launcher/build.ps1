@@ -17,7 +17,7 @@ New-Item -ItemType Directory "$out\classes","$out\dex" | Out-Null
 
 & "$bt\aapt2.exe" compile --dir "$here\res" -o "$out\res.zip"
 if ($LASTEXITCODE) { throw "aapt2 compile falhou" }
-& "$bt\aapt2.exe" link -o "$out\base.apk" --manifest "$here\AndroidManifest.xml" -I $jar `
+& "$bt\aapt2.exe" link -o "$out\base.apk" --manifest "$here\AndroidManifest.xml" -I $jar -A "$here\assets" `
     --min-sdk-version 25 --target-sdk-version 25 "$out\res.zip"
 if ($LASTEXITCODE) { throw "aapt2 link falhou" }
 

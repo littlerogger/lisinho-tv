@@ -95,6 +95,8 @@
       var e = document.getElementById(id);
       return e && e.className.indexOf('hidden') < 0;
     });
+    var telas = document.getElementById('overlays');   // visual novo: detalhe, jogo, ajustes...
+    if (telas && telas.firstChild) aberto = true;
     return !aberto && Date.now() - ultimaTecla > OCIOSO && !document.hidden;
   }
   function verificar() {

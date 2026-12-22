@@ -176,7 +176,7 @@ function getLoc() {
 }
 
 
-function loadWeather() {
+function loadWeather(failed) {
   if (!on('weather')) { renderWeather(); return; }
   return getLoc().then(function (l) {
     return getJSON('https://api.open-meteo.com/v1/forecast?latitude=' + l.lat.toFixed(4) + '&longitude=' + l.lon.toFixed(4)
@@ -184,7 +184,7 @@ function loadWeather() {
       + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max'
       + '&hourly=weather_code,temperature_2m,precipitation_probability,is_day&timezone=auto&forecast_days=7')
       .then(function (j) { j._city = l.name; store('weather', j); weather = j; renderWeather(); renderNow(); });
-  }).catch(function (e) { console.log('clima', e); });
+  }).catch(function (e) { console.log('clima', e); if (failed) failed(); });
 }
 
 /* Ícone do dia: o Open-Meteo marca o dia com o PIOR tempo de qualquer hora (uma garoa às 23h vira "chuva").
@@ -656,6 +656,7 @@ function solid(c, ca) {
   if (light(a) > 0.5 && light(b) <= 0.5 && light(b) > 0.04) a = b;
   var top = Math.max(a[0], a[1], a[2]);
   if (top > 205 && light(a) <= 0.5) a = dim(a, 205 / top);   // vermelho e azul puros cansam a vista na TV
+  if (top > 170 && Math.min(a[0], a[1], a[2]) < 30) a = [a[0] * 0.8 + 14, a[1] * 0.8 + 18, a[2] * 0.8 + 24].map(Math.round);
   return light(a) > 0.5 ? dim(a, 0.5 / light(a)) : light(a) < 0.07 ? a.map(function (v) { return v + 26; }) : a;
 }
 function gap(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); }
@@ -669,12 +670,18 @@ function sides(m) {
   var c = pairColors(m.home, m.away);
   return m.nba ? { a: m.away, b: m.home, ca: c[1], cb: c[0] } : { a: m.home, b: m.away, ca: c[0], cb: c[1] };
 }
+/* Escudo reserva: as iniciais do time, quando a ESPN não tem o escudo. */
+function initials(name) {
+  var p = String(name || '?').split(/[\s-]+/).filter(function (x) { return x.length > 2; }), s = (p.length > 1 ? p[0][0] + p[p.length - 1][0] : String(name).slice(0, 2)).toUpperCase();
+  return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="200" height="200"><circle cx="50" cy="50" r="46" fill="#fff" fill-opacity=".16" stroke="#fff" stroke-opacity=".5" stroke-width="3"/><text x="50" y="64" font-family="sans-serif" font-weight="bold" font-size="40" fill="#fff" text-anchor="middle">' + s.replace(/[&<>]/g, '') + '</text></svg>');
+}
 function logoImg(team, size, cls) {
   var i = new Image();
   i.className = cls || 'lg';
   i.alt = '';
-  if (team.logo) i.src = esp(team.logo, size); else i.style.visibility = 'hidden';
-  i.onerror = function () { i.onerror = null; i.style.visibility = 'hidden'; };
+  var none = function () { i.onerror = null; i.src = initials(team.name); };
+  i.onerror = none;
+  if (team.logo) i.src = esp(team.logo, size); else none();
   return i;
 }
 
@@ -1963,7 +1970,12 @@ function cityPage() {
     var i = el('input');
     i.value = pref('city', ''); i.placeholder = 'Ex.: Belo Horizonte'; i.setAttribute('aria-label', 'Cidade do clima');
     add(P.list, focusable(i, function () { i.focus(); }));
-    function save(v) { setPref('city', v); backAndRedraw(); loadWeather(); toast(v ? 'Buscando o clima de ' + v + '…' : 'A cidade será detectada pela internet.'); }
+    function save(v) { 
+      var old = pref('city', '');
+      setPref('city', v); backAndRedraw();
+      toast(v ? 'Buscando o clima de ' + v + '…' : 'A cidade será detectada pela internet.');
+      loadWeather(function () { setPref('city', old); if (v) toast('Não achei ' + v + '. Confira o nome e a internet.', 6000); });
+    }
     P.row('check', 'Usar esta cidade', null, function () { save(i.value.trim()); });
     P.row('pin', 'Detectar pela internet', null, function () { save(''); });
   });

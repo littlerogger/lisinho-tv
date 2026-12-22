@@ -3,7 +3,8 @@
     [string]$Adb = $(if ($env:ADB) { $env:ADB } else { "adb" })
 )
 # Desativa no Fire TV os apps da Amazon listados em debloat-lista.txt
-# (propaganda, rastreamento, tutoriais). Nada e apagado: para voltar, rode restaurar.ps1.
+# (propaganda, rastreamento, tutoriais) e desliga o descanso de tela nativo, que entrava por
+# cima do modo ambiente do Lisinho. Nada e apagado: para voltar, rode restaurar.ps1.
 $ErrorActionPreference = "Continue"   # erros do adb sao tratados abaixo (o PS 5.1 trata stderr como erro)
 $cfg = Join-Path $PSScriptRoot "..\..\config.local.ps1"
 if (-not $Ip -and (Test-Path $cfg)) { . $cfg; $Ip = $env:FIRETV_IP; if ($env:ADB) { $Adb = $env:ADB } }
@@ -33,4 +34,12 @@ foreach ($p in $lista) {
     }
 }
 $feitos | Set-Content -Encoding ASCII $saida
+
+# Descanso de tela nativo: com ele desligado, a TV parada apaga em vez de mostrar as fotos da Amazon
+& $Adb -s $dev shell settings put secure screensaver_enabled 0
+if (((& $Adb -s $dev shell settings get secure screensaver_enabled) -join "").Trim() -eq "0") {
+    Write-Host "  desligado   descanso de tela do Fire TV"
+} else {
+    Write-Warning "Nao consegui desligar o descanso de tela do Fire TV."
+}
 Write-Host "Pronto: $ok apps desativados. Para desfazer: .\restaurar.ps1 -Ip $Ip" -ForegroundColor Green

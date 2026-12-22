@@ -2,7 +2,7 @@
     [string]$Ip  = $env:FIRETV_IP,                     # IP do Fire TV, ex.: 192.168.0.50
     [string]$Apk = "",                                 # vazio = usa o APK compilado ou baixa a ultima versao
     [string]$Adb = $(if ($env:ADB) { $env:ADB } else { "adb" }),
-    [switch]$Limpar                                    # tambem desativa os apps da Amazon (debloat)
+    [switch]$Limpar                                    # tambem desativa os apps da Amazon e o descanso de tela nativo (debloat)
 )
 # Instala o Lisinho Fire no Fire TV e ja deixa como tela inicial, num comando so:
 #   .\firetv\instalar.ps1 -Ip 192.168.0.50

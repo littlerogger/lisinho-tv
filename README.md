@@ -133,7 +133,7 @@ Com o [ADB](https://developer.android.com/tools/releases/platform-tools) no PC, 
 
 ```powershell
 .\firetv\instalar.ps1 -Ip 192.168.x.x            # instala e já liga como tela inicial
-.\firetv\instalar.ps1 -Ip 192.168.x.x -Limpar    # e ainda desativa propaganda e rastreamento da Amazon
+.\firetv\instalar.ps1 -Ip 192.168.x.x -Limpar    # e ainda desativa propaganda, rastreamento e o descanso de tela da Amazon
 ```
 
 O script baixa a última versão (ou usa o APK que você compilou), instala, **liga o serviço da tela inicial** e abre o launcher. Na primeira vez, aceite o pedido de depuração que aparece na TV. O IP da TV fica em **Configurações → Minha Fire TV → Sobre → Rede**.
@@ -154,7 +154,7 @@ Enquanto o serviço estiver desligado, o launcher mostra o botão **Ativar como 
 
 #### Limpeza da Amazon (opcional)
 
-Em [`firetv/debloat/`](firetv/debloat): `aplicar.ps1` desativa os apps de propaganda, rastreamento e tutoriais da [lista](firetv/debloat/debloat-lista.txt), e `restaurar.ps1` reativa tudo. Nada é apagado.
+Em [`firetv/debloat/`](firetv/debloat): `aplicar.ps1` desativa os apps de propaganda, rastreamento e tutoriais da [lista](firetv/debloat/debloat-lista.txt) e desliga o descanso de tela do Fire TV, que entrava por cima do modo ambiente do Lisinho (depois dele, a TV apaga). `restaurar.ps1` reativa tudo. Nada é apagado.
 
 </details>
 

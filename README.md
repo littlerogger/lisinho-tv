@@ -20,7 +20,7 @@ Clima, filmes e séries em alta, futebol, NBA, notícias e os seus apps, tudo nu
 
 <img src="docs/screenshots/firetv-home.jpg" alt="Tela inicial do Lisinho TV no Fire TV" width="100%">
 
-<sub>Tela inicial no Fire TV: relógio, clima com previsão, destaque da semana e os seus apps favoritos.</sub>
+<sub>Tela inicial no Fire TV: relógio, clima, o destaque da semana com <b>Assistir no RTV</b> e os seus apps favoritos.</sub>
 
 </div>
 
@@ -33,13 +33,13 @@ Clima, filmes e séries em alta, futebol, NBA, notícias e os seus apps, tudo nu
 <td width="50%" valign="top">
 
 ### 🕑 Tudo de relance
-Relógio grande, data e **clima da sua cidade** com a previsão dos próximos dias e a chance de chuva.
+Relógio grande, data e **clima da sua cidade**. Um OK no clima abre a previsão hora a hora e da semana, com a chance de chuva.
 
 </td>
 <td width="50%" valign="top">
 
 ### 🔥 O que está bombando
-**Filmes e séries em alta** da semana e **lançamentos nos cinemas**, com nota e pôster (via [TMDB](https://www.themoviedb.org/)).
+O **Top 10 da semana** e o que está **nos cinemas**, com nota, classificação, trailer e *onde assistir* (via [TMDB](https://www.themoviedb.org/)). O que interessar vai para a **Minha lista**.
 
 </td>
 </tr>
@@ -47,13 +47,13 @@ Relógio grande, data e **clima da sua cidade** com a previsão dos próximos di
 <td valign="top">
 
 ### 🎬 Do pôster ao play
-A **tela de detalhes** mostra arte, nota, gêneros, sinopse e *onde assistir*, e um botão **abre direto no seu app de IPTV** já na busca certa.
+A **tela de detalhes** mostra arte, sinopse, elenco e títulos parecidos. Com o RTV instalado, o botão **Assistir no RTV** abre **direto na página do filme ou da série**, sem procurar de novo.
 
 </td>
 <td valign="top">
 
 ### ⚽ Placar sem sair do sofá
-**Futebol** (Brasileirão, Champions e ligas europeias) e **NBA**, com horários, resultados e campanha dos times (via ESPN).
+**Futebol** (Brasileirão, Champions e ligas europeias) e **NBA**, com horários e placares (via ESPN). Cada jogo abre uma tela própria, e dá para **seguir o seu time** e ser avisado quando ele for jogar.
 
 </td>
 </tr>
@@ -67,13 +67,15 @@ Os favoritos ficam **no topo**, com os ícones originais. Os outros aparecem em 
 <td valign="top">
 
 ### ⚙️ Opções fora do caminho
-**Liberar memória**, voltar à tela da Amazon, ajustes e apps ocultos ficam no **fim da lista**: à mão quando precisar, longe quando não.
+**Liberar memória**, voltar à tela da Amazon e os **Ajustes** ficam no **fim da lista**. Nos Ajustes você escolhe as fileiras, os apps, os times e o tema das notícias.
 
 </td>
 </tr>
 </table>
 
-E ainda: 📰 **notícias do g1** passando na parte de baixo da tela.
+E ainda: 📰 **notícias do g1** com foto e QR code para ler no celular, e 🌙 **modo ambiente**, que troca a tela parada por cenas de filmes com relógio e clima.
+
+> As telas e recursos acima são os do **Fire TV** e da **TV LG**. A versão TV Box ainda usa o visual anterior.
 
 ---
 
@@ -81,15 +83,23 @@ E ainda: 📰 **notícias do g1** passando na parte de baixo da tela.
 
 <div align="center">
 
-| 🔥 Em alta na semana e nos cinemas | 🎬 Detalhe do título |
+| 🔥 Top 10 da semana | 🎬 Detalhe do título |
 |:---:|:---:|
-| <img src="docs/screenshots/firetv-posters.jpg" alt="Fileiras de filmes e séries em alta"> | <img src="docs/screenshots/firetv-detalhe.jpg" alt="Tela de detalhes de um filme"> |
-| **⚽ Futebol e 🏀 NBA** | **📱 Todos os apps e ⚙️ Opções** |
-| <img src="docs/screenshots/firetv-esportes.jpg" alt="Jogos de futebol e NBA"> | <img src="docs/screenshots/firetv-apps.jpg" alt="Grade de apps e botões de opções"> |
+| <img src="docs/screenshots/firetv-posters.jpg" alt="Fileira com o Top 10 da semana"> | <img src="docs/screenshots/firetv-detalhe.jpg" alt="Tela de detalhes de um filme"> |
+| **🏀 NBA e ⚽ futebol** | **📊 Tela do jogo** |
+| <img src="docs/screenshots/firetv-esportes.jpg" alt="Fileiras da NBA e do futebol"> | <img src="docs/screenshots/firetv-jogo.jpg" alt="Tela de um jogo da NBA com os destaques dos times"> |
+| **🌦️ Previsão do tempo** | **📰 Notícia com QR code** |
+| <img src="docs/screenshots/firetv-clima.jpg" alt="Previsão hora a hora e da semana"> | <img src="docs/screenshots/firetv-noticia.jpg" alt="Notícia aberta, com QR code para ler no celular"> |
+| **📱 Todos os apps** | **🌙 Modo ambiente** |
+| <img src="docs/screenshots/firetv-apps.jpg" alt="Grade com todos os apps"> | <img src="docs/screenshots/firetv-ambiente.jpg" alt="Modo ambiente com relógio e clima sobre a cena de um filme"> |
 
-| 📺 Tela inicial na TV LG (webOS) |
-|:---:|
-| <img src="docs/screenshots/webos-home.jpg" alt="Tela inicial na TV LG" width="80%"> |
+**📺 Na TV LG (webOS)**
+
+<img src="docs/screenshots/webos-home.jpg" alt="Tela inicial na TV LG" width="100%">
+
+| 🎬 Detalhe do título | ⚙️ Ajustes |
+|:---:|:---:|
+| <img src="docs/screenshots/webos-detalhe.jpg" alt="Tela de detalhes de um filme na TV LG"> | <img src="docs/screenshots/webos-ajustes.jpg" alt="Painel de Ajustes na TV LG"> |
 
 </div>
 
@@ -174,7 +184,7 @@ Para virar a **tela inicial de verdade** (botão Home), a TV precisa de root com
 Depois de instalado uma vez, o Lisinho se atualiza pela **última [Release](../../releases/latest)** do GitHub:
 
 - **LG webOS (a partir da 1.1.0):** o app que a TV abre é um carregador (`webos/app/index.html`). Ele confere a versão da LG na última Release e, se for mais nova, baixa o app e guarda uma cópia. A TV atualiza sozinha, sem reinstalar nada. Sem internet, usa a última cópia guardada. Se houver versão nova com a TV ligada, ele recarrega quando ninguém mexe no controle há 2 minutos.
-- **Fire TV (a partir da 1.2.0):** o app procura versão nova ao abrir e a cada 12 horas. Também dá para procurar pelo botão **Procurar atualização**, em Opções. Quando acha, oferece atualizar, baixa o APK e o Fire TV pede uma confirmação: escolha **Instalar**. Configurações e a tela inicial continuam.
+- **Fire TV (a partir da 1.2.0):** o app procura versão nova ao abrir e a cada 12 horas. Também dá para procurar em **Ajustes → Procurar atualização**. Quando acha, oferece atualizar, baixa o APK e o Fire TV pede uma confirmação: escolha **Instalar**. Configurações e a tela inicial continuam.
 
 **Para publicar uma atualização:** suba a versão (`webos/app/appinfo.json` e/ou `firetv/launcher/AndroidManifest.xml`), envie para o GitHub e crie uma Release nova com o `LisinhoFire.apk` anexado.
 

@@ -724,6 +724,7 @@ public class MainActivity extends Activity {
         bgKey = key;
         Img.get(Data.IMG + "w1280" + (t.backdrop != null ? t.backdrop : t.poster), 1280, 720, true, b -> {
             if (!key.equals(bgKey)) return;
+            if (b == null) { bgPlain(); return; }   // sem a imagem, não deixa o fundo do item anterior
             ImageView iv = k.image(ImageView.ScaleType.CENTER_CROP);
             iv.setImageBitmap(b);
             swapBg(iv);
@@ -747,6 +748,7 @@ public class MainActivity extends Activity {
         if (n.img.isEmpty()) { swapBg(k.fill(Kit.night())); return; }
         Img.get(n.img, 960, 540, false, b -> {
             if (!key.equals(bgKey)) return;
+            if (b == null) { bgPlain(); return; }   // sem a imagem, não deixa o fundo do item anterior
             FrameLayout f = k.frame();
             ImageView iv = k.image(ImageView.ScaleType.CENTER_CROP);
             iv.setImageBitmap(b);
@@ -786,7 +788,7 @@ public class MainActivity extends Activity {
         if (i instanceof Sports.Match) {
             Sports.Match m = (Sports.Match) i;
             Sports.Sides s = Sports.sides(m);
-            k.add(box, title(Sports.score(m), (s.a.name + s.b.name).length() > 20 ? 82 : 104, 1), 0);
+            k.add(box, title(Sports.score(m), (s.a.name + s.b.name).length() > (m.pre() ? 20 : 13) ? 82 : 104, 1), 0);
             LinearLayout me = k.add(box, k.hbox(), 18, -2, 44, 0);
             k.add(me, k.pill(Sports.status(m), 24, m.live() ? Kit.LIVE : 0x29FFFFFF), 0);
             k.add(me, k.text(m.league, 26, 0xFFDFE4EC, k.b5), 22);
@@ -837,7 +839,7 @@ public class MainActivity extends Activity {
         final float r = (float) Math.max(.5, f.ratio), w = Math.min(620, 168 * r), hh = w / r;
         Img.get(Data.IMG + "w500" + f.logo, 500, (int) (500 / r), true, b -> {
             ViewGroup p = (ViewGroup) h.getParent();
-            if (p == null) return;
+            if (b == null || p == null) return;
             ImageView iv = k.image(ImageView.ScaleType.FIT_CENTER);
             iv.setImageBitmap(b);
             iv.setContentDescription(t.title);

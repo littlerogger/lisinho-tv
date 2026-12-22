@@ -111,7 +111,7 @@ final class Ambient {
         if (t == null) return;
         k.add(side, k.text("Na tela: " + t.title, 24, 0xFFC9D0DB, k.b5), 24);
         Img.get(Data.IMG + "w1280" + t.backdrop, 1280, 720, true, b -> {
-            if (a.ambient != Ambient.this) return;
+            if (b == null || a.ambient != Ambient.this) return;
             final ImageView old = pic[top], now = pic[top = 1 - top];
             now.setImageBitmap(b);
             now.animate().alpha(1).setDuration(1800).start();

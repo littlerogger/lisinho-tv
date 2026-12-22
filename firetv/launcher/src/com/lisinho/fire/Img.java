@@ -66,15 +66,14 @@ final class Img {
 
     interface Got { void done(Bitmap b); }
 
-    /** Só busca a imagem (para o fundo, que troca com transição). Não chama de volta se falhar. */
+    /** Só busca a imagem (para o fundo, que troca com transição). Se falhar, devolve null. */
     static void get(final String url, final int w, final int h, final boolean alpha, final Got cb) {
         final String key = url + "#" + w;
         Bitmap cached = MEM.get(key);
         if (cached != null) { cb.done(cached); return; }
         POOL.execute(() -> {
             Bitmap bm = decode(url, w, h, alpha);
-            if (bm == null) return;
-            MEM.put(key, bm);
+            if (bm != null) MEM.put(key, bm);
             UI.post(() -> cb.done(bm));
         });
     }

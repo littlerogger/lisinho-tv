@@ -1477,6 +1477,7 @@ function setBg(key, paint, url) {
   if (!url) return go();
   var i = new Image();
   i.onload = go;
+  i.onerror = function () { if (bgKey === key) bgPlain(); };   // sem a imagem, não deixa o fundo do item anterior
   i.src = url;
 }
 function bgTitle(t) {
@@ -1525,7 +1526,7 @@ function showInfo() {
   infoKey = key;
   x.innerHTML = '';
   if (i.kind === 'game') {
-    var m = i.d, s = sides(m), h = el('h1', (s.a.name + s.b.name).length > 20 ? 'long' : null, m.state === 'pre' ? s.a.name + ' x ' + s.b.name : s.a.name + ' ' + (s.a.s || 0) + ' x ' + (s.b.s || 0) + ' ' + s.b.name);
+    var m = i.d, s = sides(m), h = el('h1', (s.a.name + s.b.name).length > (m.state === 'pre' ? 20 : 13) ? 'long' : null, m.state === 'pre' ? s.a.name + ' x ' + s.b.name : s.a.name + ' ' + (s.a.s || 0) + ' x ' + (s.b.s || 0) + ' ' + s.b.name);
     var me = add(el('div', 'meta'), el('span', m.state === 'in' ? 'pill live' : 'pill', gameStatus(m)), el('span', null, m.league), m.venue && el('span', null, m.venue));
     add(x, h, me);
     var st = [s.a.star, s.b.star].filter(Boolean).map(function (p) { return p.n + ' com ' + p.v + (m.state === 'pre' ? ' pontos por jogo' : ' pontos'); });

@@ -63,7 +63,7 @@ final class Net {
 
         String read(String name) {
             File f = file(name);
-            if (!f.exists()) return null;
+            if (f.length() == 0) return null;   // não existe, ou ficou vazio porque a TV saiu da tomada
             try {
                 return new String(readAll(new FileInputStream(f)), StandardCharsets.UTF_8);
             } catch (IOException e) {
@@ -85,7 +85,7 @@ final class Net {
         /** Idade em ms (Long.MAX_VALUE se não existe). */
         long age(String name) {
             File f = file(name);
-            return f.exists() ? System.currentTimeMillis() - f.lastModified() : Long.MAX_VALUE;
+            return f.length() > 0 ? System.currentTimeMillis() - f.lastModified() : Long.MAX_VALUE;
         }
 
         void delete(String name) {

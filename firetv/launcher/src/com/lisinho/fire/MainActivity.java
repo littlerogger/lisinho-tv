@@ -12,31 +12,29 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
-import android.text.TextUtils;
-import android.util.TypedValue;
-import android.view.FocusFinder;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CheckBox;
+import android.view.animation.DecelerateInterpolator;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.GridLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.text.Normalizer;
 import java.text.SimpleDateFormat;
@@ -55,25 +53,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Lisinho Fire: tela inicial para o Fire TV com clima, filmes e séries em alta (TMDB),
- * futebol (ESPN), notícias (g1) e seus apps. Desenhada numa tela de referência de
- * 1280 px de largura e escalada para a resolução real.
+ * Lisinho Fire: tela inicial para o Fire TV. O topo mostra a arte do item em foco e as fileiras ficam embaixo:
+ * apps, "Agora", Top 10, cinemas, minha lista, futebol, NBA e notícias. O desenho é o mesmo do app da LG
+ * (medidas em uma tela de 1920 px, ver Kit). A navegação é própria: as setas andam entre os Cards.
  */
 public class MainActivity extends Activity {
 
-    // ------------------------------------------------------------ visual
-    static final int BG_TOP = 0xFF0B0F17, BG_BOTTOM = 0xFF151C29;
-    static final int TILE = 0xFF1C2433, TILE_FOCUS = 0xFF2A3850;
-    static final int ACCENT = 0xFF4FC3F7, TEXT = 0xFFECEFF4, MUTED = 0xFF8A94A6, LIVE = 0xFFFF5252;
-
-    // ------------------------------------------------------------ tempos de atualização
-    static final long WEATHER_TTL = 30 * 60_000L, NEWS_TTL = 20 * 60_000L, TMDB_TTL = 6 * 3600_000L;
-    static final long FOOT_TTL_IDLE = 15 * 60_000L, FOOT_TTL_LIVE = 2 * 60_000L;
-
+    static final long MIN = 60_000L, HOUR = 60 * MIN;
+    static final String RTV = "com.meuiptv.app", YOUTUBE = "com.amazon.firetv.youtube";
     static final Set<String> SKIP = new HashSet<>();
     static {
-        Collections.addAll(SKIP, "com.amazon.tv.launcher", "com.amazon.tv.settings.v2",
-                "com.android.settings", "com.lisinho.launcher");
+        Collections.addAll(SKIP, "com.amazon.tv.launcher", "com.amazon.tv.settings.v2", "com.android.settings", "com.lisinho.launcher");
     }
 
     static class App {
@@ -83,50 +73,90 @@ public class MainActivity extends Activity {
     }
 
     final Handler ui = new Handler(Looper.getMainLooper());
-    final ExecutorService io = Executors.newFixedThreadPool(2);
+    final ExecutorService io = Executors.newFixedThreadPool(4);
     final Locale ptBR = new Locale("pt", "BR");
     final Set<String> inflight = Collections.synchronizedSet(new HashSet<>());
-    final Map<String, List<Data.Provider>> providerCache = Collections.synchronizedMap(new HashMap<>());
+    final Map<String, Long> tried = new HashMap<>();
 
     SharedPreferences prefs;
     Net.Store store;
-    float u = 1f;
+    Kit k;
+    Cards cards;
 
     // dados
     List<App> apps = new ArrayList<>();
-    List<Data.Title> trending = new ArrayList<>(), cinema = new ArrayList<>();
-    List<Data.Match> matches = new ArrayList<>();
-    List<String> news = new ArrayList<>();
-    int heroIndex = -1, newsIndex = -1;
+    List<Data.Title> trending = new ArrayList<>(), cinema = new ArrayList<>(), myList = new ArrayList<>();
+    List<Sports.Match> football = new ArrayList<>(), nba = new ArrayList<>();
+    List<Data.News> news = new ArrayList<>();
+    JSONObject weather;
     volatile boolean appsDirty = true;
-    String lastFocusKey;
 
-    // views
-    FrameLayout heroLayer;
-    ImageView backdrop;
-    ScrollView scroll;
-    LinearLayout content, weatherBox, weatherDays, newsBar;
-    TextView clock, date, wTemp, wCity, wInfo, ram, freeBtn, guardBtn;
-    ImageView wIcon;
-    TextView heroTag, heroTitle, heroMeta, heroOverview, heroWhere, newsText;
-    LinearLayout heroNav;   // o próprio destaque: recebe o foco sem mostrar nada
-    Data.Title heroCurrent;
-    Row favRow, trendRow, cinemaRow, footRow, nbaRow;
-    List<Data.Match> nba = new ArrayList<>();
-    TextView allTitle;
-    GridLayout allGrid;
+    // tela
+    FrameLayout main, overBox, info, notice;
+    final FrameLayout[] bg = new FrameLayout[2];
+    View shade;
+    Drawable shadeHero, shadeRows;
+    TextView clock, dow, date, toast;
+    Card weatherBox;
+    LinearLayout heroBtns;
+    Strip rows;
+    final Map<String, Row> R = new LinkedHashMap<>();
+    final List<Over> overs = new ArrayList<>();
+    Ambient ambient;
+    volatile boolean resumed;
+    long lastKey = System.currentTimeMillis();
 
-    int px(float v) { return Math.round(v * u); }
+    // foco
+    static final int ROW = 0, HERO = 1, WEATHER = 2;
+    int zone = ROW;
+    Card cur;
+    Row curRow;
+    boolean fresh = true;   // ninguém mexeu no controle ainda: o foco fica no começo enquanto as fileiras chegam
+
+    // ================================================================ preferências
+
+    boolean on(String what) { return prefs.getBoolean("show_" + what, true); }
+    String pref(String key, String def) { return prefs.getString(key, def); }
+    void set(String key, String v) { prefs.edit().putString(key, v).apply(); }
+    void set(String key, boolean v) { prefs.edit().putBoolean(key, v).apply(); }
+
+    Set<String> names(String key) { return new HashSet<>(prefs.getStringSet(key, Collections.<String>emptySet())); }
+
+    List<String> list(String key) {
+        List<String> l = new ArrayList<>();
+        try { JSONArray a = new JSONArray(prefs.getString(key, "[]")); for (int i = 0; i < a.length(); i++) l.add(a.getString(i)); }
+        catch (JSONException ignored) { }
+        return l;
+    }
+    void setList(String key, List<String> l) { set(key, new JSONArray(l).toString()); }
+
+    void firstRunDefaults() {
+        if (prefs.getBoolean("init", false) && !prefs.getBoolean("fix_whasettings", false)) {
+            // corrige um teste que tirou "Configurações da Amazon" dos ocultos sem querer
+            Set<String> hid = names("hidden");
+            hid.add("com.amazon.whasettings");
+            prefs.edit().putStringSet("hidden", hid).putBoolean("fix_whasettings", true).apply();
+        }
+        if (prefs.getBoolean("init", false)) return;
+        Set<String> pin = new HashSet<>(), hid = new HashSet<>();
+        Collections.addAll(pin, RTV, YOUTUBE, "com.amazon.firebat", "com.globo.globotv");
+        Collections.addAll(hid, "com.amazon.tv.earlyaccess", "com.amazon.ftv.profilepicker", "com.amazon.firetv.troubleshooting",
+                "com.amazon.whasettings", "com.amazon.ftv.screensaver", "com.amazon.ssm");
+        prefs.edit().putStringSet("pinned", pin).putStringSet("hidden", hid).putBoolean("init", true).apply();
+    }
 
     // ================================================================ ciclo de vida
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        u = getResources().getDisplayMetrics().widthPixels / 1280f;
         prefs = getSharedPreferences("fire", MODE_PRIVATE);
         store = new Net.Store(getFilesDir());
+        k = new Kit(this);
+        cards = new Cards(this);
         Img.init(this);
         firstRunDefaults();
+        try { Sports.my = readTeams(pref("myteams", "[]")); } catch (JSONException ignored) { }
+        try { myList = Data.parseTitles("{\"results\":" + pref("mylist", "[]") + "}", "movie"); } catch (Exception ignored) { }
         setContentView(buildUi());
 
         IntentFilter f = new IntentFilter();
@@ -135,489 +165,996 @@ public class MainActivity extends Activity {
         f.addAction(Intent.ACTION_PACKAGE_CHANGED);
         f.addDataScheme("package");
         registerReceiver(pkgRx, f);
-
+        showInfo();
         loadCached();
+    }
+
+    static List<Sports.Team> readTeams(String s) throws JSONException {
+        List<Sports.Team> l = new ArrayList<>();
+        JSONArray a = new JSONArray(s);
+        for (int i = 0; i < a.length(); i++) l.add(Sports.Team.of(a.getJSONObject(i)));
+        return l;
     }
 
     @Override protected void onResume() {
         super.onResume();
+        resumed = true;
+        lastKey = System.currentTimeMillis();
+        ticks = 0;   // volta de outro app já atualizando o que venceu
         ui.removeCallbacks(tick);
         ui.post(tick);
-        ui.removeCallbacks(rotateHero);
-        ui.postDelayed(rotateHero, 12_000);
-        ui.removeCallbacks(rotateNews);
-        ui.postDelayed(rotateNews, 8_000);
-        if (appsDirty) reloadApps(); else renderApps();
-        refresh(false);
-        updateGuardPill();
+        restartHero();
+        if (appsDirty) reloadApps(); else renderAppsIfChanged();
+        if (guardWas == null || guardWas != guardOn()) renderOpts();
+        ui.removeCallbacks(warm);
+        ui.postDelayed(warm, 4000);
         ui.removeCallbacks(askGuard);
         ui.postDelayed(askGuard, 2500);
     }
 
     @Override protected void onPause() {
         super.onPause();
+        resumed = false;
         ui.removeCallbacks(tick);
         ui.removeCallbacks(rotateHero);
-        ui.removeCallbacks(rotateNews);
         ui.removeCallbacks(askGuard);
+        ui.removeCallbacks(warm);
+        closeAmbient();
     }
 
     @Override protected void onDestroy() {
         unregisterReceiver(pkgRx);
         io.shutdownNow();
+        ui.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
 
-    @Override public void onBackPressed() {
-        if (detailOpen()) closeDetail();   // tela inicial: fora isso, não sai
-    }
-
+    /** Botão Home com o Lisinho aberto: volta para o começo. */
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (detailOpen()) {
-            detail.setVisibility(View.GONE);
-            dCurrent = null;
-            content.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        }
-        scroll.smoothScrollTo(0, 0);
-        if (favRow.items.getChildCount() > 0) favRow.items.getChildAt(0).requestFocus();
+        closeAmbient();
+        closeAll();
+        goHome(false);
     }
+
+    @Override public void onBackPressed() {   // é a tela inicial: não sai
+        if (!overs.isEmpty()) {
+            Over o = overs.get(overs.size() - 1);
+            if (!o.onBack()) closeOver();
+            return;
+        }
+        goHome(false);
+    }
+
+    @Override public void onUserInteraction() { lastKey = System.currentTimeMillis(); }
 
     final BroadcastReceiver pkgRx = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             appsDirty = true;
-            if (hasWindowFocus()) reloadApps();
+            if (resumed) reloadApps();
         }
     };
 
-    void firstRunDefaults() {
-        if (prefs.getBoolean("init", false) && !prefs.getBoolean("fix_whasettings", false)) {
-            // corrige um teste que tirou "Configurações da Amazon" dos ocultos sem querer
-            Set<String> hid = set("hidden");
-            hid.add("com.amazon.whasettings");
-            prefs.edit().putStringSet("hidden", hid).putBoolean("fix_whasettings", true).apply();
-        }
-        if (prefs.getBoolean("init", false)) return;
-        Set<String> pin = new HashSet<>(), hid = new HashSet<>();
-        Collections.addAll(pin, "com.meuiptv.app", "com.amazon.firetv.youtube", "com.amazon.firebat",
-                "com.globo.globotv");
-        Collections.addAll(hid, "com.amazon.tv.earlyaccess", "com.amazon.ftv.profilepicker",
-                "com.amazon.firetv.troubleshooting", "com.amazon.whasettings", "com.amazon.ftv.screensaver",
-                "com.amazon.ssm");
-        prefs.edit().putStringSet("pinned", pin).putStringSet("hidden", hid)
-                .putBoolean("show_weather", true).putBoolean("show_movies", true)
-                .putBoolean("show_football", true).putBoolean("show_news", true)
-                .putBoolean("init", true).apply();
-    }
-
-    // ================================================================ temporizadores
-
+    int ticks;
     final Runnable tick = new Runnable() {
         @Override public void run() {
             Date now = new Date();
             clock.setText(new SimpleDateFormat("HH:mm", ptBR).format(now));
-            String d = new SimpleDateFormat("EEEE, d 'de' MMMM", ptBR).format(now);
-            date.setText(Character.toUpperCase(d.charAt(0)) + d.substring(1));
-            ram.setText("RAM livre " + freeMb() + " MB");
-            refresh(false);   // só busca o que estiver vencido
-            if (System.currentTimeMillis() - prefs.getLong("upd_check", 0) > Updater.INTERVAL) checkUpdate(false);
-            ui.postDelayed(this, 30_000);
+            dow.setText(Data.cap(new SimpleDateFormat("EEEE", ptBR).format(now)));
+            date.setText(new SimpleDateFormat("d 'de' MMMM", ptBR).format(now));
+            if (ticks++ % 6 == 0) {
+                refresh(false);   // só busca o que estiver vencido
+                warnSoon();
+                R.get("opts").sub("RAM livre: " + freeMb() + " MB", false);
+                if (System.currentTimeMillis() - prefs.getLong("upd_check", 0) > Updater.INTERVAL) checkUpdate(false);
+            }
+            int idle = Integer.parseInt(pref("idle", "4"));
+            if (ambient != null) ambient.step();
+            else if (idle > 0 && hasWindowFocus() && System.currentTimeMillis() - lastKey > idle * MIN) { closeAll(); openAmbient(); }
+            ui.postDelayed(this, 10_000);
         }
     };
 
-    final Runnable rotateHero = new Runnable() {
-        @Override public void run() {
-            // não troca sozinho enquanto a pessoa está no controle do destaque (lendo)
-            if (scroll.getScrollY() < px(200) && (heroNav == null || !heroNav.hasFocus())) showHero(heroIndex + 1);
-            ui.postDelayed(this, 12_000);
-        }
-    };
+    // ================================================================ montagem da tela
 
-    final Runnable rotateNews = new Runnable() {
-        @Override public void run() {
-            showNews(newsIndex + 1);
-            ui.postDelayed(this, 8_000);
-        }
-    };
+    /** Fileiras na ordem padrão; a pessoa muda a ordem e esconde o que não quer nos Ajustes. */
+    static final String[][] ROWS = {{"apps", "Seus apps", "grid"}, {"now", "Agora", "bolt"}, {"trend", "Top 10 da semana", "star"},
+            {"cine", "Nos cinemas", "tv"}, {"list", "Minha lista", "check"}, {"foot", "Futebol", "ball"}, {"nba", "NBA", "basket"},
+            {"news", "Notícias", "news"}, {"all", "Todos os apps", "grid"}};
 
-    // ================================================================ interface
+    final class Row extends LinearLayout {
+        final String id;
+        final Strip strip;
+        final TextView sub;
+        Card mem;
+        boolean shown;
+        int slid;
+
+        Row(String id, String title, int gap) {
+            super(MainActivity.this);
+            this.id = id;
+            setOrientation(VERTICAL);
+            setClipChildren(false);
+            setClipToPadding(false);
+            LinearLayout h = k.hbox();
+            k.add(h, k.shadow(k.text(title, 36, Kit.TEXT, k.c6)), 0);
+            sub = k.pill("", 24, 0);
+            k.add(h, sub, 8);
+            k.add(this, h, 0, -2, 42, 0);
+            ((LayoutParams) h.getLayoutParams()).leftMargin = k.px(96);
+            strip = new Strip(MainActivity.this, false, k.px(gap));
+            LayoutParams lp = new LayoutParams(-2, -2);
+            lp.setMargins(k.px(96), k.px(24), 0, k.px(46));
+            addView(strip, lp);
+            setVisibility(GONE);
+        }
+
+        /** A fileira some por transparência sem precisar de uma camada extra na placa de vídeo. */
+        @Override public boolean hasOverlappingRendering() { return false; }
+        /** Texto ao lado do título: vermelho quando há jogo ao vivo. */
+        void sub(String s, boolean live) {
+            sub.setVisibility(s == null || s.isEmpty() ? GONE : VISIBLE);
+            sub.setText(s);
+            sub.setTextColor(live ? 0xFFFFFFFF : Kit.MUTED);
+            sub.setBackground(k.round(live ? Kit.LIVE : 0, 8));
+        }
+        int line(Card c) { return strip.cols > 0 ? strip.indexOfChild(c) / strip.cols : 0; }
+    }
 
     View buildUi() {
-        FrameLayout root = new FrameLayout(this);
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{BG_TOP, BG_BOTTOM}));
+        FrameLayout root = k.frame();
+        root.setBackgroundColor(Kit.INK);
         getWindow().setBackgroundDrawable(null);
+        for (int i = 0; i < 2; i++) root.addView(bg[i] = flat(), new FrameLayout.LayoutParams(-1, -1));
 
-        // camada do destaque (imagem de fundo do filme)
-        heroLayer = new FrameLayout(this);
-        backdrop = new ImageView(this);
-        backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        heroLayer.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
-        View shadeL = new View(this);
-        shadeL.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xF50B0F17, 0xC00B0F17, 0x300B0F17}));
-        heroLayer.addView(shadeL, new FrameLayout.LayoutParams(-1, -1));
-        View shadeB = new View(this);
-        shadeB.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x000B0F17, 0x000B0F17, BG_TOP}));
-        heroLayer.addView(shadeB, new FrameLayout.LayoutParams(-1, -1));
-        root.addView(heroLayer, new FrameLayout.LayoutParams(-1, px(500)));
+        int i = Kit.INK & 0xFFFFFF;
+        shadeHero = k.shade(new Kit.Grad(0, new int[]{0xF0000000 | i, 0x9E000000 | i, i}, new float[]{0, .34f, .66f}),
+                new Kit.Grad(90, new int[]{0xA8000000 | i, i}, new float[]{0, .2f}),
+                new Kit.Grad(270, new int[]{Kit.INK, 0xF2000000 | i, i}, new float[]{0, .28f, .64f}));
+        shadeRows = k.shade(new Kit.Grad(0, new int[]{0xF2000000 | i, 0xA8000000 | i, 0x0D000000 | i}, new float[]{0, .34f, .7f}),
+                new Kit.Grad(90, new int[]{0xA8000000 | i, i}, new float[]{0, .2f}),
+                new Kit.Grad(270, new int[]{Kit.INK, 0xF7000000 | i, i}, new float[]{0, .4f, .72f}));
+        shade = k.fill(shadeHero);
+        root.addView(shade, new FrameLayout.LayoutParams(-1, -1));
 
-        scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.setClipChildren(false);
-        scroll.setOnScrollChangeListener((v, x, y, ox, oy) ->
-                heroLayer.setAlpha(Math.max(0f, 1f - y / (float) px(360))));
-        root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        main = k.frame();
+        root.addView(main, new FrameLayout.LayoutParams(-1, -1));
+        rows = new Strip(this, true, 0);
+        main.addView(rows, new FrameLayout.LayoutParams(-2, -2));
+        buildHeader();
+        info = k.at(main, k.frame(), 96, 146, 1200, 346);
+        heroBtns = k.at(main, k.hbox(), 96, 514, -2, 68);
 
-        content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(px(56), px(28), px(56), px(90));
-        content.setClipChildren(false);
-        content.setClipToPadding(false);
-        scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
+        for (String[] d : ROWS) R.put(d[0], new Row(d[0], d[1], 26));
+        R.get("all").strip.cols = 7;
+        R.get("all").strip.lineGap = k.px(24);
+        R.put("opts", new Row("opts", "Opções", 20));
+        orderRows();
 
-        content.addView(buildHeader());
-        content.addView(buildHero());
-
-        favRow = row("Seus apps");
-        trendRow = row("Em alta na semana");
-        cinemaRow = row("Nos cinemas");
-        footRow = row("Futebol");
-        nbaRow = row("NBA");
-        allTitle = sectionTitle("Todos os apps");
-        content.addView(allTitle);
-        allGrid = new GridLayout(this);
-        allGrid.setColumnCount(6);
-        allGrid.setClipChildren(false);
-        allGrid.setClipToPadding(false);
-        content.addView(allGrid, new LinearLayout.LayoutParams(-1, -2));
-
-        // botões de manutenção/configuração ficam no fim da lista, longe do caminho
-        content.addView(sectionTitle("Opções"));
-        content.addView(buildPills());
-
-        root.addView(buildNewsBar(), new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-        root.addView(buildDetail(), new FrameLayout.LayoutParams(-1, -1));
-        root.getViewTreeObserver().addOnGlobalFocusChangeListener((old, now) -> {
-            if (now != null && isDescendant(now, content)) scrollToFocus(now);
-        });
+        overBox = k.frame();
+        root.addView(overBox, new FrameLayout.LayoutParams(-1, -1));
+        notice = k.frame();
+        FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        np.topMargin = k.px(40);
+        root.addView(notice, np);
+        toast = k.text("", 27, Kit.INK, k.b6);
+        toast.setBackground(k.round(0xFFF4F6F9, 14));
+        toast.setPadding(k.px(32), k.px(18), k.px(32), k.px(18));
+        toast.setMaxWidth(k.px(1400));
+        toast.setGravity(Gravity.CENTER);
+        toast.setVisibility(View.GONE);
+        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        tp.bottomMargin = k.px(70);
+        root.addView(toast, tp);
         return root;
     }
 
-    /** Rolagem estilo TV: "Seus apps" mostra o topo; as outras fileiras sobem para perto do topo. */
-    void scrollToFocus(View v) {
-        if (v.getParent() == freeBtn.getParent()) {   // botões do fim: rola até o final
-            scroll.smoothScrollTo(0, content.getHeight());
-            return;
-        }
-        if (isDescendant(v, favRow.items) || v == heroNav) {
-            scroll.smoothScrollTo(0, 0);
-            return;
-        }
-        android.graphics.Rect r = new android.graphics.Rect();
-        v.getDrawingRect(r);
-        content.offsetDescendantRectToMyCoords(v, r);
-        scroll.smoothScrollTo(0, Math.max(0, r.top - px(110)));
+    /** Quadro que muda de transparência sem pedir uma camada do tamanho da tela à placa de vídeo. */
+    FrameLayout flat() {
+        return new FrameLayout(this) { @Override public boolean hasOverlappingRendering() { return false; } };
     }
 
-    boolean wantInitialFocus = true;
+    void buildHeader() {
+        LinearLayout h = k.at(main, k.hbox(), 96, 44, -2, 84);
+        clock = k.add(h, k.text("", 72, Kit.TEXT, k.c5), 0);
+        k.add(h, k.fill(k.round(0x3DFFFFFF, 0)), 24, 2, 60, 0);
+        LinearLayout d = k.add(h, k.vbox(), 24);
+        dow = k.add(d, k.text("", 24, Kit.SOFT, k.b5), 0);
+        date = k.add(d, k.text("", 24, Kit.SOFT, k.b5), 1);
 
-    @Override public void onWindowFocusChanged(boolean has) {
-        super.onWindowFocusChanged(has);
-        if (has && wantInitialFocus) ui.postDelayed(this::initialFocus, 250);
-    }
-
-    /** Ao abrir, o foco vai para o primeiro app (e não para o primeiro botão, que o sistema escolheria). */
-    void initialFocus() {
-        if (!wantInitialFocus || favRow.items.getChildCount() == 0) return;
-        wantInitialFocus = false;
-        focusedOnce = true;
-        favRow.items.getChildAt(0).requestFocus();
-    }
-
-    /** Chave do item em foco, para devolver o foco depois de redesenhar uma fileira. */
-    String focusedKey(ViewGroup within) {
-        View f = getCurrentFocus();
-        if (f == null || !isDescendant(f, within)) return null;
-        Object k = f.getTag(R_KEY);
-        return k == null ? "" : k.toString();
-    }
-
-    void refocus(String key, ViewGroup within) {
-        if (key == null) return;
-        View v = findByKey(within, key);
-        if (v == null && within.getChildCount() > 0) v = within.getChildAt(0);
-        if (v != null) v.requestFocus();
-    }
-
-    View buildHeader() {
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout timeBox = new LinearLayout(this);
-        timeBox.setOrientation(LinearLayout.VERTICAL);
-        clock = text(52, TEXT, false);
-        clock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-        date = text(17, MUTED, false);
-        date.setPadding(0, px(4), 0, 0);
-        timeBox.addView(clock);
-        timeBox.addView(date);
-        head.addView(timeBox, new LinearLayout.LayoutParams(-2, -2));
-
-        // marca d'água no meio do topo: "lisinho | fire tv"
-        head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        ImageView brand = new ImageView(this);   // uma imagem só (res/drawable-nodpi/brand.png)
+        // marca d'água no meio do topo: "lisinho | fire tv" (res/drawable-nodpi/brand.png)
+        ImageView brand = k.image(ImageView.ScaleType.FIT_CENTER);
         brand.setImageResource(getResources().getIdentifier("brand", "drawable", getPackageName()));
-        brand.setAdjustViewBounds(true);
-        brand.setAlpha(0.6f);
+        brand.setAlpha(.6f);
         brand.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        head.addView(brand, new LinearLayout.LayoutParams(-2, px(19)));
-        head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        k.at(main, brand, 660, 72, 600, 29);
 
-        weatherBox = new LinearLayout(this);
-        weatherBox.setOrientation(LinearLayout.HORIZONTAL);
-        weatherBox.setGravity(Gravity.CENTER_VERTICAL);
-        weatherBox.setPadding(px(18), px(12), px(18), px(12));
-        GradientDrawable wbg = new GradientDrawable();
-        wbg.setColor(0x99141B28);
-        wbg.setCornerRadius(px(16));
-        weatherBox.setBackground(wbg);
-
-        wIcon = new ImageView(this);   // desenho do clima (igual na LG e na Samsung)
-        weatherBox.addView(wIcon, new LinearLayout.LayoutParams(px(54), px(54)));
-        LinearLayout wCol = new LinearLayout(this);
-        wCol.setOrientation(LinearLayout.VERTICAL);
-        wCol.setPadding(px(10), 0, px(16), 0);
-        wTemp = text(32, TEXT, true);
-        wCity = text(14, MUTED, false);
-        wInfo = text(13, MUTED, false);
-        wCol.addView(wTemp);
-        wCol.addView(wCity);
-        wCol.addView(wInfo);
-        weatherBox.addView(wCol);
-        weatherDays = new LinearLayout(this);
-        weatherDays.setOrientation(LinearLayout.HORIZONTAL);
-        weatherBox.addView(weatherDays);
+        weatherBox = new Card(k, Card.RING, 16);
+        weatherBox.act = () -> { if (weather != null) new Weather(this).show(); };
         weatherBox.setVisibility(View.GONE);
-        head.addView(weatherBox);
-        return head;
+        k.atRight(main, weatherBox, 76, 44, -2, 84);
     }
 
-    View buildHero() {
-        LinearLayout hero = new LinearLayout(this);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setPadding(0, px(34), 0, 0);
-        heroTag = text(13, ACCENT, true);
-        heroTag.setLetterSpacing(0.14f);
-        heroTitle = text(36, TEXT, true);
-        heroTitle.setMaxLines(2);
-        heroTitle.setEllipsize(TextUtils.TruncateAt.END);
-        heroTitle.setPadding(0, px(8), 0, px(6));
-        heroMeta = text(15, MUTED, false);
-        heroOverview = text(16, 0xFFD5DAE3, false);
-        heroOverview.setMaxLines(3);
-        heroOverview.setEllipsize(TextUtils.TruncateAt.END);
-        heroOverview.setLineSpacing(px(4), 1f);
-        heroOverview.setPadding(0, px(12), 0, px(10));
-        heroWhere = text(15, ACCENT, false);
-        hero.addView(heroTag);
-        hero.addView(heroTitle, new LinearLayout.LayoutParams(px(720), -2));
-        hero.addView(heroMeta);
-        hero.addView(heroOverview, new LinearLayout.LayoutParams(px(640), -2));
-        hero.addView(heroWhere);
-        // O destaque inteiro recebe o foco (subindo de "Seus apps"), sem nada aparecer:
-        // ◀ ▶ trocam o filme, OK abre os detalhes.
-        heroNav = hero;
-        hero.setFocusable(true);
-        hero.setClickable(true);
-        if (android.os.Build.VERSION.SDK_INT >= 26) hero.setDefaultFocusHighlightEnabled(false);   // sem realce
-        hero.setOnClickListener(v -> { if (heroCurrent != null) showTitle(heroCurrent, false); });
-        hero.setOnKeyListener((v, code, e) -> {
-            if (e.getAction() != KeyEvent.ACTION_DOWN || heroIndex < 0) return false;
-            if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                showHero(heroIndex + (code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1));
-                ui.removeCallbacks(rotateHero);
-                ui.postDelayed(rotateHero, 20_000);
-                return true;
-            }
-            return false;
-        });
-        hero.setMinimumHeight(px(236));
-        return hero;
+    // ================================================================ fileiras: ordem e conteúdo
+
+    List<String> rowOrder() {
+        List<String> ids = new ArrayList<>(), saved = new ArrayList<>();
+        for (String[] r : ROWS) ids.add(r[0]);
+        for (String s : list("roworder")) if (ids.contains(s) && !saved.contains(s)) saved.add(s);
+        for (int i = 0; i < ids.size(); i++) if (!saved.contains(ids.get(i))) saved.add(Math.min(i, saved.size()), ids.get(i));
+        return saved;
+    }
+    /** O interruptor antigo (Futebol, NBA...) continua valendo para quem já tinha escondido. */
+    boolean rowOn(String id) {
+        String old = id.equals("trend") || id.equals("cine") ? "movies" : id.equals("foot") ? "football" : id;
+        return prefs.getBoolean("row_" + id, prefs.getBoolean("show_" + old, true));
+    }
+    void orderRows() {
+        rows.removeAllViews();
+        for (String id : rowOrder()) rows.addView(R.get(id));
+        rows.addView(R.get("opts"));
+    }
+    List<Row> shownRows() {
+        List<Row> l = new ArrayList<>();
+        for (int i = 0; i < rows.getChildCount(); i++) if (((Row) rows.getChildAt(i)).shown) l.add((Row) rows.getChildAt(i));
+        return l;
     }
 
-    View buildPills() {
-        LinearLayout pills = new LinearLayout(this);
-        pills.setOrientation(LinearLayout.HORIZONTAL);
-        pills.setGravity(Gravity.CENTER_VERTICAL);
-        pills.setPadding(0, px(4), 0, px(10));
-        guardBtn = pill("Ativar como tela inicial", v -> showGuardHelp());
-        pills.addView(guardBtn);
-        freeBtn = pill("Liberar memória", v -> freeMemory());
-        pills.addView(freeBtn);
-        pills.addView(pill("Tela da Amazon", v -> {
-            HomeGuard.allowAmazonHome(this);
-            open(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                    .setPackage(HomeGuard.AMAZON_HOME));
-        }));
-        pills.addView(pill("Ajustes", v -> showSettings()));
-        pills.addView(pill("Configurações", v -> open(new Intent(Settings.ACTION_SETTINGS))));
-        pills.addView(pill("Apps ocultos", v -> showHidden()));
-        pills.addView(pill("Procurar atualização", v -> checkUpdate(true)));
-        View spacer = new View(this);
-        pills.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
-        ram = text(14, MUTED, false);
-        pills.addView(ram);
-        return pills;
+    /** Troca o conteúdo de uma fileira sem perder o foco nem a rolagem. */
+    void fill(String id, List<Card> items, String sub, boolean live) {
+        Row r = R.get(id);
+        boolean had = cur != null && cur.getParent() == r.strip;
+        String key = had ? cur.key : null, mem = r.mem == null ? null : r.mem.key;
+        int idx = had ? r.strip.indexOfChild(cur) : 0;
+        r.strip.removeAllViews();
+        for (Card c : items) r.strip.addView(c);
+        r.shown = !items.isEmpty();
+        r.setVisibility(r.shown ? View.VISIBLE : View.GONE);
+        r.sub(sub, live);
+        r.mem = byKey(items, mem);
+        if (fresh) {
+            if (had) cur = null;
+            rows.sync();
+            goHome(true);
+        } else if (had) {
+            Card e = byKey(items, key);
+            if (e == null && !items.isEmpty()) e = items.get(Math.min(idx, items.size() - 1));
+            cur = null;
+            if (e != null) focusItem(e, true); else goHome(true);
+        } else {
+            rows.sync();
+            if (cur == null) goHome(true); else place(true);
+        }
+    }
+    static Card byKey(List<Card> l, String key) {
+        if (key != null) for (Card c : l) if (key.equals(c.key)) return c;
+        return null;
     }
 
-    View buildNewsBar() {
-        newsBar = new LinearLayout(this);
-        newsBar.setOrientation(LinearLayout.HORIZONTAL);
-        newsBar.setGravity(Gravity.CENTER_VERTICAL);
-        newsBar.setPadding(px(56), px(12), px(56), px(14));
-        newsBar.setBackgroundColor(0xF50B0F17);
-        newsBar.setElevation(px(8));
-        TextView tag = text(12, 0xFF0B0F17, true);
-        tag.setText("g1");
-        tag.setPadding(px(8), px(3), px(8), px(3));
-        GradientDrawable tb = new GradientDrawable();
-        tb.setColor(0xFFC4170C);
-        tb.setCornerRadius(px(6));
-        tag.setBackground(tb);
-        tag.setTextColor(0xFFFFFFFF);
-        newsBar.addView(tag);
-        newsText = text(16, TEXT, false);
-        newsText.setSingleLine(true);
-        newsText.setEllipsize(TextUtils.TruncateAt.END);
-        newsText.setPadding(px(12), 0, 0, 0);
-        newsBar.addView(newsText, new LinearLayout.LayoutParams(0, -2, 1));
-        newsBar.setVisibility(View.GONE);
-        return newsBar;
+    // ================================================================ foco e navegação
+
+    void mark(Card c) {
+        if (cur != null && cur != c) cur.mark(false);
+        boolean again = cur == c && c.marked;
+        cur = c;
+        if (!again) c.mark(true);
+        c.requestFocus();
     }
 
-    // ------------------------------------------------------------ peças reutilizáveis
+    void goHome(boolean quiet) {
+        Row a = R.get("apps");
+        List<Row> l = shownRows();
+        Row r = a.shown ? a : l.isEmpty() ? null : l.get(0);
+        if (r != null) focusItem((Card) r.strip.getChildAt(0), quiet);
+    }
 
-    static final class Row {
-        TextView title;
-        HorizontalScrollView hs;
-        LinearLayout items;
+    /** Alturas fixas: no destaque a fileira fica embaixo; nas outras ela sobe e o topo mostra o item em foco. */
+    static final int Y_HERO = 622, Y_ROW = 540;
+    boolean heroMode() { return zone != ROW || curRow == null || curRow.id.equals("apps") || curRow.id.equals("opts") || curRow.id.equals("all"); }
 
-        void show(boolean v) {
-            int vis = v ? View.VISIBLE : View.GONE;
-            title.setVisibility(vis);
-            hs.setVisibility(vis);
+    void place(boolean instant) {
+        List<Row> l = shownRows();
+        if (l.isEmpty()) return;
+        Row first = zone == ROW && curRow != null && curRow.shown ? curRow : l.get(0);
+        int i = l.indexOf(first), line = 0;
+        if (first.strip.cols > 0 && cur != null && cur.getParent() == first.strip) {   // grade: a linha em foco sobe
+            line = first.line(cur);
+            for (int j = 0; j < first.strip.getChildCount(); j++) first.strip.getChildAt(j).setAlpha(j / first.strip.cols < line ? 0 : 1);
+        }
+        for (Row r : l) r.getChildAt(0).setAlpha(r == first && line > 0 ? 0 : 1);   // o título da grade sai junto com a primeira linha
+        float y = k.px(heroMode() ? Y_HERO : Y_ROW) - first.getTop() - (line > 0 ? first.strip.getChildAt(line * first.strip.cols).getTop() : 0);
+        rows.animate().cancel();
+        if (instant) rows.setTranslationY(y);
+        else rows.animate().translationY(y).setDuration(300).setInterpolator(new DecelerateInterpolator(2)).start();
+        for (int j = 0; j < l.size(); j++) {
+            Row r = l.get(j);
+            r.setVisibility(j > i + 2 ? View.INVISIBLE : View.VISIBLE);
+            float a = j < i ? 0 : 1;
+            r.animate().cancel();
+            if (instant) r.setAlpha(a); else if (r.getAlpha() != a) r.animate().alpha(a).setDuration(180).start();
         }
     }
 
-    TextView sectionTitle(String s) {
-        TextView t = text(18, TEXT, true);
-        t.setText(s);
-        t.setPadding(px(2), px(26), 0, px(8));
-        return t;
+    /** Rola a fileira para o lado só o necessário. */
+    void slide(Row r, Card e, boolean instant) {
+        int x = e.getLeft(), w = e.getWidth(), s = r.slid, view = k.px(1920 - 192);
+        if (r.strip.cols > 0) return;
+        if (x - s + w > view) s = x + w - view;
+        if (x - s < 0) s = Math.max(0, x);
+        r.slid = s;
+        r.strip.animate().cancel();
+        if (instant) r.strip.setTranslationX(-s);
+        else r.strip.animate().translationX(-s).setDuration(260).setInterpolator(new DecelerateInterpolator(2)).start();
     }
 
-    Row row(String title) {
-        Row r = new Row();
-        r.title = sectionTitle(title);
-        content.addView(r.title);
-        r.hs = new HorizontalScrollView(this);
-        r.hs.setHorizontalScrollBarEnabled(false);
-        r.hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        r.hs.setClipChildren(false);
-        r.hs.setClipToPadding(false);
-        r.hs.setPadding(px(4), px(8), px(4), px(10));
-        r.items = new LinearLayout(this);
-        r.items.setOrientation(LinearLayout.HORIZONTAL);
-        r.items.setClipChildren(false);
-        r.hs.addView(r.items);
-        content.addView(r.hs, new LinearLayout.LayoutParams(-1, -2));
-        r.show(false);
-        return r;
+    void focusItem(Card e, boolean quiet) {
+        Row r = (Row) e.getParent().getParent();
+        if (!overs.isEmpty()) { r.mem = e; curRow = r; return; }
+        if (r.getVisibility() != View.VISIBLE) r.setVisibility(View.VISIBLE);
+        zone = ROW;
+        curRow = r;
+        r.mem = e;
+        mark(e);
+        rows.sync();   // o pôster muda de largura ao abrir: as posições têm que valer já
+        slide(r, e, quiet);
+        place(quiet);
+        showInfoSoon();
     }
 
-    TextView text(float size, int color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * u);
-        t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setIncludeFontPadding(false);
-        return t;
+    List<Card> heroCards() {
+        List<Card> l = new ArrayList<>();
+        for (int i = 0; i < heroBtns.getChildCount(); i++) if (heroBtns.getChildAt(i) instanceof Card) l.add((Card) heroBtns.getChildAt(i));
+        return l;
+    }
+    boolean focusHero(boolean last) {
+        List<Card> b = heroCards();
+        if (b.isEmpty()) return false;
+        zone = HERO;
+        heroBtns.setVisibility(View.VISIBLE);
+        mark(b.get(last ? b.size() - 1 : 0));
+        place(false);
+        showInfoSoon();
+        return true;
+    }
+    boolean focusWeather() {
+        if (weatherBox.getVisibility() != View.VISIBLE) return false;
+        zone = WEATHER;
+        mark(weatherBox);
+        place(false);
+        showInfoSoon();
+        return true;
+    }
+    void enterRow(Row r) {
+        Card e = r.mem != null && r.mem.getParent() == r.strip ? r.mem : (Card) r.strip.getChildAt(0);
+        if (e != null) focusItem(e, false);
     }
 
-    TextView pill(String label, View.OnClickListener click) {
-        final TextView t = text(15, TEXT, false);
-        t.setText(label);
-        t.setPadding(px(18), px(10), px(18), px(10));
-        t.setFocusable(true);
-        t.setClickable(true);
-        t.setOnClickListener(click);
-        final GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(px(40));
-        bg.setColor(0xCC1C2433);
-        t.setBackground(bg);
-        t.setOnFocusChangeListener((v, has) -> {
-            bg.setColor(has ? ACCENT : 0xCC1C2433);
-            t.setTextColor(has ? 0xFF0B0F17 : TEXT);
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.rightMargin = px(10);
-        t.setLayoutParams(lp);
-        return t;
+    void move(int dir) {
+        Over o = overs.isEmpty() ? null : overs.get(overs.size() - 1);
+        if (o != null) { moveIn(o, dir); return; }
+        if (cur == null || cur.getParent() == null) { goHome(false); return; }
+        List<Row> l = shownRows();
+        boolean side = dir == View.FOCUS_LEFT || dir == View.FOCUS_RIGHT, left = dir == View.FOCUS_LEFT;
+        if (zone == WEATHER) {
+            if ((dir == View.FOCUS_DOWN || left) && !focusHero(false)) goHome(false);
+            return;
+        }
+        if (zone == HERO) {
+            List<Card> b = heroCards();
+            int i = b.indexOf(cur);
+            if (side) {
+                int n = i + (left ? -1 : 1);
+                if (n >= 0 && n < b.size()) { mark(b.get(n)); return; }
+                heroIdx += left ? -1 : 1;   // passou da ponta: troca o filme do destaque
+                restartHero();
+                renderHero();
+                focusHero(left);
+            } else if (dir == View.FOCUS_DOWN) { zone = ROW; if (!l.isEmpty()) enterRow(l.get(0)); }
+            else focusWeather();
+            return;
+        }
+        Strip st = curRow.strip;
+        int i = st.indexOfChild(cur), n = st.getChildCount();
+        if (side) {
+            int to = i + (left ? -1 : 1);
+            if (to >= 0 && to < n && (st.cols == 0 || to / st.cols == i / st.cols)) focusItem((Card) st.getChildAt(to), false);
+            return;
+        }
+        boolean up = dir == View.FOCUS_UP;
+        if (st.cols > 0) {   // dentro da grade
+            int to = i + (up ? -st.cols : st.cols);
+            if (!up && to >= n && i / st.cols < (n - 1) / st.cols) to = n - 1;
+            if (to >= 0 && to < n) { focusItem((Card) st.getChildAt(to), false); return; }
+        }
+        int to = l.indexOf(curRow) + (up ? -1 : 1);
+        if (to < 0) { if (!focusHero(false)) focusWeather(); return; }
+        if (to < l.size()) enterRow(l.get(to));
     }
 
-    GradientDrawable cardBg() {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(px(12));
-        bg.setColor(TILE);
-        return bg;
-    }
-
-    /** Efeito de foco: cresce, borda azul, fica por cima. */
-    void focusFx(View v, GradientDrawable bg, String key) {
-        v.setFocusable(true);
-        v.setClickable(true);
-        v.setOnFocusChangeListener((x, has) -> {
-            bg.setColor(has ? TILE_FOCUS : TILE);
-            bg.setStroke(has ? px(3) : 0, ACCENT);
-            x.animate().scaleX(has ? 1.07f : 1f).scaleY(has ? 1.07f : 1f).setDuration(110).start();
-            x.setTranslationZ(has ? px(6) : 0);
-            if (has) lastFocusKey = key;
-        });
-    }
-
-    LinearLayout.LayoutParams rowLp(int w, int h) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(w), px(h));
-        lp.rightMargin = px(16);
-        return lp;
-    }
-
-    // ================================================================ navegação pelo controle
-
-    /** Cima/baixo por geometria em toda a tela (o ScrollView padrão às vezes engole a tecla). */
-    @Override public boolean dispatchKeyEvent(KeyEvent e) {
-        int k = e.getKeyCode();
-        if ((k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN)
-                && e.getAction() == KeyEvent.ACTION_DOWN) {
-            View cur = getCurrentFocus();
-            if (cur != null && isDescendant(cur, content)) {
-                int dir = k == KeyEvent.KEYCODE_DPAD_UP ? View.FOCUS_UP : View.FOCUS_DOWN;
-                View next = FocusFinder.getInstance().findNextFocus(content, cur, dir);
-                if (next != null) next.requestFocus(dir);
-                return true;
+    /** Setas dentro das telas por cima: vai para o vizinho mais próximo naquela direção. */
+    void moveIn(Over o, int dir) {
+        List<Card> all = new ArrayList<>();
+        collect(o.el, all);
+        if (all.isEmpty()) return;
+        if (cur == null || !all.contains(cur)) { o.focus(all.get(0)); return; }
+        int[] p = new int[2], q = new int[2];
+        cur.getLocationInWindow(p);
+        float al = p[0], at = p[1], ar = al + cur.getWidth(), ab = at + cur.getHeight(), t = k.px(8), bs = Float.MAX_VALUE;
+        Card best = null;
+        for (Card c : all) {
+            if (c == cur || !c.isShown()) continue;
+            c.getLocationInWindow(q);
+            float bl = q[0], bt = q[1], br = bl + c.getWidth(), bb = bt + c.getHeight(), dx = (bl + br - al - ar) / 2, dy = (bt + bb - at - ab) / 2, s;
+            if (dir == View.FOCUS_LEFT || dir == View.FOCUS_RIGHT) {
+                if (dir == View.FOCUS_LEFT ? dx >= -t : dx <= t) continue;
+                if (bb <= at + t || bt >= ab - t) continue;   // tem que estar na mesma linha
+                s = Math.abs(dx) + Math.abs(dy) * 3;
+            } else {
+                if (dir == View.FOCUS_UP ? bb > at + t * 2 : bt < ab - t * 2) continue;
+                s = Math.abs(dy) * 4 + Math.abs(bl - al);
             }
+            if (s < bs) { bs = s; best = c; }
+        }
+        if (best != null) o.focus(best);
+    }
+    static void collect(ViewGroup g, List<Card> out) {
+        if (g.getVisibility() != View.VISIBLE) return;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View v = g.getChildAt(i);
+            if (v instanceof Card) { if (v.getVisibility() == View.VISIBLE) out.add((Card) v); }
+            else if (v instanceof ViewGroup) collect((ViewGroup) v, out);
+        }
+    }
+
+    Card pressed;
+    boolean longDone;
+
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        int c = e.getKeyCode();
+        boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        lastKey = System.currentTimeMillis();
+        fresh = false;
+        if (ambient != null) {   // qualquer botão sai do descanso (e não faz mais nada)
+            if (down) { closeAmbient(); pressed = null; }
+            return true;
+        }
+        boolean ok = c == KeyEvent.KEYCODE_DPAD_CENTER || c == KeyEvent.KEYCODE_ENTER || c == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        View f = getCurrentFocus();
+        if (f instanceof EditText) {   // digitando a cidade: o teclado cuida, menos ▲▼
+            if (c != KeyEvent.KEYCODE_DPAD_UP && c != KeyEvent.KEYCODE_DPAD_DOWN) return super.dispatchKeyEvent(e);
+            ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(f.getWindowToken(), 0);
+        }
+        Over o = overs.isEmpty() ? null : overs.get(overs.size() - 1);
+        if (down && o != null && o.onKey(c)) return true;
+        int dir = c == KeyEvent.KEYCODE_DPAD_LEFT ? View.FOCUS_LEFT : c == KeyEvent.KEYCODE_DPAD_RIGHT ? View.FOCUS_RIGHT
+                : c == KeyEvent.KEYCODE_DPAD_UP ? View.FOCUS_UP : c == KeyEvent.KEYCODE_DPAD_DOWN ? View.FOCUS_DOWN : 0;
+        if (dir != 0) { if (down) move(dir); return true; }
+        if (ok) {
+            if (down) {
+                if (e.getRepeatCount() == 0) { pressed = cur; longDone = false; }
+                else if (e.isLongPress() && pressed == cur && cur != null && cur.hold != null) { longDone = true; cur.hold.run(); }
+            } else {
+                Card p = pressed;
+                pressed = null;
+                if (p != null && p == cur && !longDone) p.performClick();
+            }
+            return true;
+        }
+        if (c == KeyEvent.KEYCODE_MENU && cur != null && cur.hold != null) {
+            if (!down) cur.hold.run();
+            return true;
         }
         return super.dispatchKeyEvent(e);
     }
 
-    static boolean isDescendant(View v, ViewGroup parent) {
-        for (android.view.ViewParent p = v.getParent(); p != null; p = p.getParent()) {
-            if (p == parent) return true;
+    // ================================================================ telas por cima
+
+    void closeOver() {
+        if (overs.isEmpty()) return;
+        Over o = overs.remove(overs.size() - 1);
+        o.closed = true;
+        o.onClose();
+        overBox.removeView(o.el);
+        if (cur != null) cur.mark(false);
+        cur = null;
+        if (!overs.isEmpty()) {
+            Over under = overs.get(overs.size() - 1);
+            under.el.setVisibility(View.VISIBLE);
+            under.back();
+            return;
         }
-        return false;
+        main.setVisibility(View.VISIBLE);
+        for (FrameLayout b : bg) b.setVisibility(View.VISIBLE);
+        Card e = o.from;
+        infoKey = "";
+        if (e == weatherBox && focusWeather()) return;
+        if (e != null && zone == HERO) {
+            Card h = byKey(heroCards(), e.key);
+            if (h != null) mark(h); else focusHero(false);
+            place(true);
+            showInfoSoon();
+            return;
+        }
+        if (e != null && e.getParent() == null && curRow != null) {   // a fileira foi redesenhada enquanto a tela estava aberta
+            List<Card> l = new ArrayList<>();
+            collect(curRow.strip, l);
+            Card same = byKey(l, e.key);
+            e = same != null ? same : curRow.mem != null && curRow.mem.getParent() != null ? curRow.mem : l.isEmpty() ? null : l.get(0);
+        }
+        if (e != null && e.getParent() instanceof Strip && e.getParent().getParent() instanceof Row && ((Row) e.getParent().getParent()).shown) focusItem(e, true);
+        else goHome(true);
+    }
+    void closeAll() { while (!overs.isEmpty()) closeOver(); }
+
+    void openAmbient() {
+        if (ambient != null) return;
+        ambient = new Ambient(this);
+        ambient.start();
+    }
+    void closeAmbient() {
+        if (ambient == null) return;
+        ambient.stop();
+        ambient = null;
+        lastKey = System.currentTimeMillis();
+    }
+
+    final Runnable hideToast = () -> toast.setVisibility(View.GONE), hideNotice = () -> notice.removeAllViews();
+    void say(String s) { say(s, 4000); }
+    void say(String s, long ms) {
+        toast.setText(s);
+        toast.setVisibility(View.VISIBLE);
+        ui.removeCallbacks(hideToast);
+        ui.postDelayed(hideToast, ms);
+    }
+
+    // ================================================================ fundo e topo
+
+    String bgKey = "", infoKey = "";
+    int bgTop;
+
+    void swapBg(View v) {
+        final FrameLayout a = bg[bgTop], b = bg[bgTop = 1 - bgTop];
+        a.animate().cancel();
+        b.animate().cancel();
+        b.removeAllViews();
+        b.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        b.setAlpha(0);
+        b.animate().alpha(1).setDuration(500).start();
+        a.animate().alpha(0).setDuration(600).withEndAction(a::removeAllViews).start();   // solta a imagem antiga
+    }
+    void bgTitle(Data.Title t) {
+        final String key = "t:" + t.key();
+        if (key.equals(bgKey)) return;
+        bgKey = key;
+        Img.get(Data.IMG + "w1280" + (t.backdrop != null ? t.backdrop : t.poster), 1280, 720, true, b -> {
+            if (!key.equals(bgKey)) return;
+            if (b == null) { bgPlain(); return; }   // sem a imagem, não deixa o fundo do item anterior
+            ImageView iv = k.image(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageBitmap(b);
+            swapBg(iv);
+        });
+    }
+    void bgGame(Sports.Match m) {
+        String key = "g:" + m.id;
+        if (key.equals(bgKey)) return;
+        bgKey = key;
+        Sports.Sides s = Sports.sides(m);
+        FrameLayout f = k.frame();
+        f.setBackground(new Kit.Grad(20, new int[]{Kit.INK, Sports.css(Sports.dim(s.ca, .8), 1), Sports.css(Sports.dim(s.cb, .8), 1)}, new float[]{.34f, .6f, 1}));
+        k.at(f, cards.logo(s.a, 400), 1060, 130, 340, 340);
+        k.at(f, cards.logo(s.b, 400), 1470, 130, 340, 340);
+        swapBg(f);
+    }
+    void bgNews(Data.News n) {
+        final String key = "w:" + n.link;
+        if (key.equals(bgKey)) return;
+        bgKey = key;
+        if (n.img.isEmpty()) { swapBg(k.fill(Kit.night())); return; }
+        Img.get(n.img, 960, 540, false, b -> {
+            if (!key.equals(bgKey)) return;
+            if (b == null) { bgPlain(); return; }   // sem a imagem, não deixa o fundo do item anterior
+            FrameLayout f = k.frame();
+            ImageView iv = k.image(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageBitmap(b);
+            k.at(f, iv, 680, 0, 1240, 698);
+            int i = Kit.INK & 0xFFFFFF;
+            k.at(f, k.fill(k.shade(new Kit.Grad(0, new int[]{Kit.INK, 0x8C000000 | i, i}, new float[]{0, .3f, .6f}),
+                    new Kit.Grad(270, new int[]{Kit.INK, i}, new float[]{0, .45f}))), 676, 0, 1244, 702);
+            swapBg(f);
+        });
+    }
+    void bgPlain() {
+        if ("plain".equals(bgKey)) return;
+        bgKey = "plain";
+        swapBg(k.fill(Kit.night()));
+    }
+
+    final Runnable infoRun = this::showInfo;
+    void showInfoSoon() { ui.removeCallbacks(infoRun); ui.postDelayed(infoRun, 140); }
+
+    void showInfo() {
+        if (!overs.isEmpty()) return;
+        Object i = heroMode() || cur == null ? null : cur.info;
+        shade.setBackground(i == null ? shadeHero : shadeRows);
+        heroBtns.setVisibility(i == null ? View.VISIBLE : View.GONE);
+        if (i == null) { renderHero(); return; }
+        final String key = cur.key;
+        infoKey = key;
+        if (i instanceof Data.Title) {
+            final Data.Title t = (Data.Title) i;
+            Data.Ficha f = Data.FICHAS.get(t.key());
+            paintTitle(t, f);
+            bgTitle(t);
+            if (f == null) ui.postDelayed(() -> { if (key.equals(infoKey)) ficha(t, x -> { if (key.equals(infoKey) && !heroMode()) paintTitle(t, x); }); }, 350);
+            return;
+        }
+        LinearLayout box = infoBox();
+        if (i instanceof Sports.Match) {
+            Sports.Match m = (Sports.Match) i;
+            Sports.Sides s = Sports.sides(m);
+            k.add(box, title(Sports.score(m), (s.a.name + s.b.name).length() > (m.pre() ? 20 : 13) ? 82 : 104, 1), 0);
+            LinearLayout me = k.add(box, k.hbox(), 18, -2, 44, 0);
+            k.add(me, k.pill(Sports.status(m), 24, m.live() ? Kit.LIVE : 0x29FFFFFF), 0);
+            k.add(me, k.text(m.league, 26, 0xFFDFE4EC, k.b5), 22);
+            if (!m.venue.isEmpty()) k.add(me, k.text(m.venue, 26, 0xFFDFE4EC, k.b5), 22);
+            StringBuilder st = new StringBuilder();
+            for (Sports.Team t : new Sports.Team[]{s.a, s.b}) if (t.star != null)
+                st.append(st.length() > 0 ? " e " : "Destaques: ").append(t.star.n).append(" com ").append(t.star.v).append(m.pre() ? " pontos por jogo" : " pontos");
+            if (st.length() > 0) over(box, st + ".", 2);
+            bgGame(m);
+        } else if (i instanceof Data.News) {
+            Data.News n = (Data.News) i;
+            k.add(box, title(n.t, n.t.length() > 90 ? 52 : 62, 3), 0, 1000, -2, 0);
+            LinearLayout me = k.add(box, k.hbox(), 18, -2, 44, 0);
+            k.add(me, k.g1(), 0);
+            k.add(me, k.text(n.by(), 26, 0xFFDFE4EC, k.b5), 22);
+            if (!n.s.isEmpty()) over(box, n.s, 2);
+            bgNews(n);
+        } else if (i instanceof String[]) {   // aviso de chuva
+            String[] d = (String[]) i;
+            k.add(box, title(d[0], 104, 1), 0);
+            over(box, d[1], 2);
+            bgPlain();
+        }
+    }
+    LinearLayout infoBox() {
+        info.removeAllViews();
+        LinearLayout b = k.vbox();
+        info.addView(b, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        return b;
+    }
+    TextView title(String s, float size, int max) {
+        TextView t = k.shadow(Kit.lines(k.text(s, size, Kit.TEXT, k.c7), max));
+        t.setLineSpacing(0, size > 70 ? .84f : .9f);
+        return t;
+    }
+    void over(LinearLayout box, String s, int max) {
+        TextView t = k.shadow(Kit.lines(k.text(s, 27, 0xFFE4E8EF, k.b5), max));
+        t.setLineSpacing(0, 1.16f);
+        k.add(box, t, 12, 860, -2, 0);
+    }
+
+    /** Logo oficial do filme no lugar do texto; se não houver logo, o nome. */
+    void titleArt(LinearLayout box, Data.Title t, Data.Ficha f) {
+        int n = t.title.length();
+        final TextView h = title(t.title, n > 46 ? 64 : n > 22 ? 82 : 104, 2);
+        k.add(box, h, 0, 1000, -2, 0);
+        if (f == null || f.logo == null) return;
+        final float r = (float) Math.max(.5, f.ratio), w = Math.min(620, 168 * r), hh = w / r;
+        Img.get(Data.IMG + "w500" + f.logo, 500, (int) (500 / r), true, b -> {
+            ViewGroup p = (ViewGroup) h.getParent();
+            if (b == null || p == null) return;
+            ImageView iv = k.image(ImageView.ScaleType.FIT_CENTER);
+            iv.setImageBitmap(b);
+            iv.setContentDescription(t.title);
+            int at = p.indexOfChild(h);
+            p.removeView(h);
+            p.addView(iv, at, new LinearLayout.LayoutParams(k.px(w), k.px(hh)));
+        });
+    }
+
+    void paintTitle(Data.Title t, Data.Ficha f) {
+        LinearLayout box = infoBox();
+        titleArt(box, t, f);
+        int place = topPlace(t);
+        LinearLayout m = k.add(box, cards.meta(t, f, inCinema(t) ? "Nos cinemas" : place > 0 ? place + "º na semana" : ""), 18, -2, 44, 0);
+        if (f != null && !f.provs.isEmpty()) k.add(m, cards.provider(f.provs.get(0), 44), 22);
+        over(box, t.overview.isEmpty() ? "Sem sinopse em português." : t.overview, 2);
+    }
+
+    interface FichaGot { void done(Data.Ficha f); }
+    void ficha(final Data.Title t, final FichaGot cb) {
+        Data.Ficha had = Data.FICHAS.get(t.key());
+        if (had != null) { cb.done(had); return; }
+        io.execute(() -> { final Data.Ficha f = Data.ficha(t); ui.post(() -> cb.done(f)); });
+    }
+
+    // ---------------------------------------------------------------- destaque
+
+    int heroIdx;
+    final Runnable rotateHero = new Runnable() {
+        @Override public void run() {   // não troca enquanto a pessoa está nos botões (lendo)
+            if (overs.isEmpty() && ambient == null && heroMode() && zone != HERO) { heroIdx++; renderHero(); }
+            ui.postDelayed(this, 12_000);
+        }
+    };
+    void restartHero() { ui.removeCallbacks(rotateHero); ui.postDelayed(rotateHero, 12_000); }
+
+    boolean moviesOn() { return rowOn("trend") || rowOn("cine") || rowOn("list"); }
+    List<Data.Title> heroPool() {
+        List<Data.Title> l = new ArrayList<>();
+        if (moviesOn()) for (Data.Title t : trending) if (t.backdrop != null && l.size() < 8) l.add(t);
+        return l;
+    }
+
+    void renderHero() {
+        List<Data.Title> pool = heroPool();
+        if (pool.isEmpty()) {
+            if ("hello".equals(infoKey)) return;
+            infoKey = "hello";
+            int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+            k.add(infoBox(), title(h >= 5 && h < 12 ? "Bom dia" : h >= 12 && h < 18 ? "Boa tarde" : "Boa noite", 104, 1), 0);
+            heroBtns.removeAllViews();
+            bgPlain();
+            return;
+        }
+        heroIdx = Math.floorMod(heroIdx, pool.size());
+        final Data.Title t = pool.get(heroIdx);
+        final Data.Ficha f = Data.FICHAS.get(t.key());
+        final String key = "hero:" + t.key(), full = key + (f != null ? "+" : "");
+        if (full.equals(infoKey)) return;
+        infoKey = full;
+        bgTitle(t);
+        paintTitle(t, f);
+        String keep = cur != null && cur.getParent() == heroBtns ? cur.key : null;
+        heroBtns.removeAllViews();
+        if (f != null && f.trailer != null) k.add(heroBtns, cards.button("play", "Trailer", "b:tr", () -> openTrailer(f.trailer)), 0);
+        k.add(heroBtns, cards.button("info", "Detalhes", "b:de", () -> new Detail(this, t).show()), heroBtns.getChildCount() > 0 ? 20 : 0);
+        k.add(heroBtns, cards.listButton(t), 20);
+        for (int i = 0; i < pool.size(); i++) k.add(heroBtns, k.fill(k.round(i == heroIdx ? 0xFFFFFFFF : 0x52FFFFFF, 5)), i == 0 ? 38 : 10, i == heroIdx ? 30 : 10, 10, 0);
+        if (keep != null) {
+            cur = null;
+            Card c = byKey(heroCards(), keep);
+            mark(c != null ? c : heroCards().get(0));
+        }
+        if (f == null) ficha(t, x -> { if (key.equals(infoKey) && heroMode() && overs.isEmpty()) renderHero(); });
+    }
+
+    // ================================================================ filmes: listas
+
+    List<Data.Title> top10() { return trending.subList(0, Math.min(10, trending.size())); }
+    static boolean has(List<Data.Title> l, Data.Title t) { for (Data.Title x : l) if (x.key().equals(t.key())) return true; return false; }
+    boolean inCinema(Data.Title t) { return has(cinema, t); }
+    int topPlace(Data.Title t) { List<Data.Title> l = top10(); for (int i = 0; i < l.size(); i++) if (l.get(i).key().equals(t.key())) return i + 1; return 0; }
+    /** "Nos cinemas" sem repetir o que já está no Top 10. */
+    List<Data.Title> cinemaOnly() {
+        List<Data.Title> l = new ArrayList<>();
+        for (Data.Title t : cinema) if (!rowOn("trend") || !has(top10(), t)) l.add(t);
+        return l;
+    }
+
+    boolean toggleList(Data.Title t) {
+        List<Data.Title> l = new ArrayList<>();
+        boolean had = has(myList, t);
+        if (!had) l.add(t);
+        for (Data.Title x : myList) if (!x.key().equals(t.key()) && l.size() < 60) l.add(x);
+        myList = l;
+        JSONArray a = new JSONArray();
+        try { for (Data.Title x : l) a.put(x.json()); } catch (JSONException ignored) { }
+        set("mylist", a.toString());
+        say(had ? "Saiu da sua lista" : "Guardado na sua lista");
+        renderMyList();
+        return !had;
+    }
+
+    void renderMovies() {
+        List<Card> a = new ArrayList<>(), b = new ArrayList<>();
+        if (rowOn("trend")) { int n = 1; for (Data.Title t : top10()) a.add(cards.poster(t, n++)); }
+        if (rowOn("cine")) for (Data.Title t : cinemaOnly()) b.add(cards.poster(t, 0));
+        fill("trend", a, "", false);
+        fill("cine", b, "", false);
+        renderMyList();
+        showInfoSoon();
+        ui.removeCallbacks(warm);
+        if (resumed) ui.postDelayed(warm, 4000);
+    }
+
+    // artes grandes baixadas antes, com calma: o pôster abre na hora já na primeira vez
+    boolean warming;
+    String warmed = "";
+    final Runnable warm = this::warmArt;
+    void warmArt() {
+        final List<Data.Title> l = new ArrayList<>();
+        if (rowOn("trend")) l.addAll(top10());
+        for (Data.Title t : heroPool()) if (!has(l, t)) l.add(t);
+        if (rowOn("cine")) for (Data.Title t : cinemaOnly()) if (!has(l, t)) l.add(t);
+        if (rowOn("list")) for (Data.Title t : myList.subList(0, Math.min(10, myList.size()))) if (!has(l, t)) l.add(t);
+        final List<String> logos = new ArrayList<>();   // escudos grandes que vão no fundo
+        for (List<Sports.Match> g : java.util.Arrays.asList(nba, football))
+            for (Sports.Match m : g.subList(0, Math.min(12, g.size()))) {
+                Sports.Sides s = Sports.sides(m);
+                for (Sports.Team t : new Sports.Team[]{s.a, s.b}) if (!t.logo.isEmpty()) logos.add(Sports.esp(t.logo, 400, 400));
+            }
+        StringBuilder b = new StringBuilder();
+        for (Data.Title t : l) b.append(t.key()).append(' ');
+        for (String u : logos) b.append(u.hashCode()).append(' ');
+        final String key = b.toString();
+        if (warming || key.isEmpty() || key.equals(warmed)) return;
+        warming = true;
+        Thread th = new Thread(() -> {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            boolean ok = true;
+            for (Data.Title t : l) {
+                if (!resumed) { ok = false; break; }   // em outro app: não disputa a internet com o vídeo
+                if (t.backdrop != null) ok &= Img.keep(Data.IMG + "w780" + t.backdrop);
+            }
+            for (String u : logos) {
+                if (!resumed) { ok = false; break; }
+                Img.keep(u);
+            }
+            for (Data.Title t : l) {
+                if (!resumed) { ok = false; break; }
+                ok &= Img.keep(Data.IMG + "w1280" + (t.backdrop != null ? t.backdrop : t.poster));
+                Data.Ficha f = Data.ficha(t);
+                if (f.failed) ok = false;
+                else if (f.logo != null) ok &= Img.keep(Data.IMG + "w500" + f.logo);
+            }
+            final boolean done = ok;
+            ui.post(() -> { warming = false; if (done) { warmed = key; ui.postDelayed(warm, 1000); } });   // se faltou algo, tenta de novo ao voltar
+        }, "artes");
+        th.setDaemon(true);
+        th.start();
+    }
+
+    void renderMyList() {
+        List<Card> l = new ArrayList<>();
+        if (rowOn("list")) for (Data.Title t : myList) l.add(cards.poster(t, 0));
+        fill("list", l, "", false);
+    }
+
+    void openTrailer(String key) {
+        Uri u = Uri.parse("https://www.youtube.com/watch?v=" + key);
+        for (String p : new String[]{YOUTUBE, "com.google.android.youtube.tv", null}) {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (p != null) i.setPackage(p);
+                startActivity(i);
+                return;
+            } catch (Exception ignored) { }
+        }
+        say("Não consegui abrir o trailer. O app do YouTube está instalado?");
+    }
+
+    // ================================================================ esportes, notícias e "Agora"
+
+    void renderSports() {
+        List<Card> f = new ArrayList<>(), n = new ArrayList<>();
+        if (rowOn("foot")) for (Sports.Match m : football) f.add(cards.game(m, false));
+        if (rowOn("nba")) for (Sports.Match m : nba) n.add(cards.game(m, false));
+        int lf = Sports.liveCount(football), ln = Sports.liveCount(nba);
+        fill("foot", f, lf > 0 ? lf + " ao vivo" : "", lf > 0);
+        fill("nba", n, ln > 0 ? ln + " ao vivo" : "", ln > 0);
+        renderNow();
+        showInfoSoon();
+    }
+
+    void renderNews() {
+        List<Card> l = new ArrayList<>();
+        if (rowOn("news")) for (Data.News n : news) if (l.size() < 12) l.add(cards.news(n));
+        String s = pref("newsSec", ""), name = "g1";
+        for (String[] x : Data.SECTIONS) if (x[0].equals(s) && !s.isEmpty()) name = x[1];
+        fill("news", l, name, false);
+    }
+
+    /** "Agora": seus times, jogos ao vivo, chuva chegando e as primeiras notícias. */
+    void renderNow() {
+        List<Card> l = new ArrayList<>();
+        int live = 0;
+        if (rowOn("now")) {
+            long now = System.currentTimeMillis();
+            List<Sports.Match> all = new ArrayList<>(), g = new ArrayList<>();
+            if (rowOn("foot")) all.addAll(football);
+            if (rowOn("nba")) all.addAll(nba);
+            for (Sports.Match m : all) if (m.live() || (m.pre() && m.timed && m.time < now + (Sports.mine(m) ? 24 : 4) * HOUR)) g.add(m);
+            Sports.sort(g);
+            live = Sports.liveCount(g);
+            for (Sports.Match m : g) if (l.size() < 5) l.add(cards.game(m, true));
+            Data.Hour r = on("weather") ? Data.rainSoon(weather) : null;
+            if (r != null) l.add(Math.min(1, l.size()), cards.rain(r));
+            int n = 0;
+            if (rowOn("news")) for (Data.News x : news) if (!x.img.isEmpty() && n++ < 4) l.add(cards.newsTile(x));
+        }
+        fill("now", l, live > 0 ? live + (live > 1 ? " jogos ao vivo" : " jogo ao vivo") : "", live > 0);
+    }
+
+    /** Segue ou deixa de seguir um time. true = passou a seguir. */
+    boolean toggleTeam(Sports.Team t) {
+        List<Sports.Team> l = new ArrayList<>();
+        boolean had = Sports.isMine(t);
+        for (Sports.Team x : Sports.my) if (!x.k.equals(t.k)) l.add(x);
+        if (!had) {
+            Sports.Team n = new Sports.Team();
+            n.k = t.k; n.id = t.id; n.name = t.name; n.logo = t.logo; n.c = t.c; n.ca = t.ca;
+            l.add(n);
+        }
+        Sports.my = l;
+        JSONArray a = new JSONArray();
+        try { for (Sports.Team x : l) a.put(x.json()); } catch (JSONException ignored) { }
+        set("myteams", a.toString());
+        setFootball();
+        Sports.sort(nba);
+        renderSports();
+        if (!had) job("next", () -> { if (Sports.loadNext(store)) ui.post(this::setFootball); });
+        return !had;
+    }
+
+    void setFootball() {
+        football = Sports.football();
+        watchMine(football);
+        renderSports();
+    }
+
+    // ---------------------------------------------------------------- avisos dos times seguidos
+
+    final Map<String, int[]> seen = new HashMap<>();
+    final Map<String, String> seenState = new HashMap<>();
+    final Set<String> warned = new HashSet<>();
+
+    void watchMine(List<Sports.Match> l) {
+        for (Sports.Match m : l) {
+            int[] now = {m.home.score(), m.away.score()}, old = seen.put(m.id, now);
+            String was = seenState.put(m.id, m.state);
+            if (old == null || !Sports.mine(m) || !on("alerts")) continue;
+            if ("pre".equals(was) && m.live()) notice(m, "Começou o jogo");
+            else if (m.live() && !m.nba && (now[0] > old[0] || now[1] > old[1])) notice(m, "Gol do " + (now[0] > old[0] ? m.home : m.away).name);
+            else if ("in".equals(was) && m.post()) notice(m, "Fim de jogo");
+        }
+    }
+    void warnSoon() {
+        if (!on("alerts")) return;
+        List<Sports.Match> all = new ArrayList<>(football);
+        all.addAll(nba);
+        for (Sports.Match m : all) {
+            long left = m.time - System.currentTimeMillis();
+            if (!m.pre() || !m.timed || !Sports.mine(m) || left > 10 * MIN || left < 0 || !warned.add(m.id)) continue;
+            notice(m, "Começa em " + Math.max(1, Math.round(left / (double) MIN)) + " min");
+        }
+    }
+    void notice(Sports.Match m, String text) {
+        if (!resumed) return;
+        Sports.Sides s = Sports.sides(m);
+        LinearLayout b = k.hbox();
+        b.setBackground(k.round(0xFF1B2536, 18));
+        b.setPadding(k.px(28), k.px(16), k.px(28), k.px(16));
+        k.add(b, cards.logo(s.a, 120), 0, 72, 72, 0);
+        LinearLayout t = k.add(b, k.vbox(), 28);
+        t.setGravity(Gravity.CENTER_HORIZONTAL);
+        k.add(t, k.text(text, 32, Kit.TEXT, k.b6), 0);
+        k.add(t, k.text(Sports.score(m), 26, Kit.TEXT, k.b5), 2);
+        k.add(b, cards.logo(s.b, 120), 28, 72, 72, 0);
+        notice.removeAllViews();
+        notice.addView(b);
+        ui.removeCallbacks(hideNotice);
+        ui.postDelayed(hideNotice, 9000);
+    }
+
+    // ================================================================ clima no topo
+
+    void renderWeather() {
+        boolean show = on("weather") && weather != null;
+        weatherBox.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) { if (zone == WEATHER && overs.isEmpty()) goHome(true); return; }
+        weatherBox.removeAllViews();
+        JSONObject c = weather.optJSONObject("current"), d = weather.optJSONObject("daily");
+        LinearLayout b = k.hbox();
+        b.setPadding(k.px(20), 0, k.px(20), 0);
+        k.add(b, k.wicon(Data.iconName(c.optInt("weather_code"), c.optInt("is_day", 1) == 1), 60), 0);
+        k.add(b, k.text(Math.round(c.optDouble("temperature_2m")) + "°", 52, Kit.TEXT, k.c6), 14);
+        LinearLayout s = k.add(b, k.vbox(), 18);
+        k.add(s, k.text(weather.optString("_city"), 24, Kit.TEXT, k.b5), 0);
+        JSONArray mx = d.optJSONArray("temperature_2m_max"), mn = d.optJSONArray("temperature_2m_min");
+        if (mx != null && mx.length() > 1) k.add(s, k.text("Amanhã " + Math.round(mx.optDouble(1)) + "° e " + Math.round(mn.optDouble(1)) + "°", 24, Kit.SOFT, k.b5), 1);
+        weatherBox.addView(b, new FrameLayout.LayoutParams(-2, -1));
     }
 
     // ================================================================ apps
@@ -634,7 +1171,6 @@ public class MainActivity extends Activity {
             ui.post(() -> { apps = list; renderApps(); });
         });
     }
-
     void collect(PackageManager pm, Map<String, App> map, String cat) {
         Intent q = new Intent(Intent.ACTION_MAIN).addCategory(cat);
         for (ResolveInfo ri : pm.queryIntentActivities(q, 0)) {
@@ -654,240 +1190,120 @@ public class MainActivity extends Activity {
         }
     }
 
-    void renderApps() {
-        final Set<String> pinned = set("pinned"), hidden = set("hidden");
-        List<App> visible = new ArrayList<>();
-        for (App a : apps) if (!hidden.contains(a.pkg)) visible.add(a);
+    List<App> visibleApps() {
+        Set<String> hidden = names("hidden");
+        List<App> l = new ArrayList<>();
+        for (App a : apps) if (!hidden.contains(a.pkg)) l.add(a);
+        return l;
+    }
 
-        // "Seus apps": fixados, depois os mais usados; se faltar, completa com apps que você instalou
-        List<App> favs = new ArrayList<>();
-        for (App a : visible) if (pinned.contains(a.pkg) || prefs.getInt("c_" + a.pkg, 0) > 0) favs.add(a);
-        Collections.sort(favs, (x, y) -> {
+    /** "Seus apps": a lista que a pessoa montou; se ainda não montou, os fixados e os mais usados. */
+    List<App> favs() {
+        List<App> visible = visibleApps(), l = new ArrayList<>();
+        if (prefs.contains("favlist")) {
+            for (String p : list("favlist")) for (App a : visible) if (a.pkg.equals(p)) l.add(a);
+            return l;
+        }
+        final Set<String> pinned = names("pinned");
+        for (App a : visible) if (pinned.contains(a.pkg) || prefs.getInt("c_" + a.pkg, 0) > 0) l.add(a);
+        Collections.sort(l, (x, y) -> {
             boolean px = pinned.contains(x.pkg), py = pinned.contains(y.pkg);
-            if (px != py) return px ? -1 : 1;
-            return prefs.getInt("c_" + y.pkg, 0) - prefs.getInt("c_" + x.pkg, 0);
+            return px != py ? (px ? -1 : 1) : prefs.getInt("c_" + y.pkg, 0) - prefs.getInt("c_" + x.pkg, 0);
         });
-        for (App a : visible) {
-            if (favs.size() >= 8) break;
-            if (!a.system && !favs.contains(a)) favs.add(a);
-        }
-        String keepFav = focusedKey(favRow.items), keepAll = focusedKey(allGrid);
-        favRow.items.removeAllViews();
-        for (int i = 0; i < Math.min(10, favs.size()); i++) {
-            App a = favs.get(i);
-            favRow.items.addView(appCard(a, 200, 112, pinned.contains(a.pkg)), rowLp(200, 112));
-        }
-        favRow.show(!favs.isEmpty());
-
-        allGrid.removeAllViews();
-        for (App a : visible) {
-            View t = appCard(a, 172, 100, pinned.contains(a.pkg));
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = px(172);
-            lp.height = px(100);
-            lp.setMargins(0, px(6), px(17), px(12));
-            allGrid.addView(t, lp);
-        }
-        refocus(keepFav, favRow.items);
-        refocus(keepAll, allGrid);
-        restoreFocus();
+        for (App a : visible) if (l.size() < 8 && !a.system && !l.contains(a)) l.add(a);
+        return l.size() > 10 ? new ArrayList<>(l.subList(0, 10)) : l;
+    }
+    void setFavs(List<App> l) {
+        List<String> p = new ArrayList<>();
+        for (App a : l) p.add(a.pkg);
+        setList("favlist", p);
+        renderApps();
+    }
+    void toggleHidden(String pkg) {
+        Set<String> s = names("hidden");
+        if (!s.remove(pkg)) s.add(pkg);
+        prefs.edit().putStringSet("hidden", s).apply();
+        renderApps();
     }
 
-    boolean focusedOnce;
+    String appsShown;
+    /** Ordem e visibilidade do que está na tela: se nada mudou, voltar de um app não remonta as fileiras. */
+    String appsKey() {
+        StringBuilder s = new StringBuilder().append(rowOn("apps")).append(rowOn("all"));
+        for (App a : favs()) s.append(' ').append(a.pkg);
+        s.append('|');
+        for (App a : visibleApps()) s.append(' ').append(a.pkg);
+        return s.toString();
+    }
+    void renderAppsIfChanged() { if (!appsKey().equals(appsShown)) renderApps(); }
 
-    void restoreFocus() {
-        if (wantInitialFocus) { ui.postDelayed(this::initialFocus, 250); return; }
-        View cur = getCurrentFocus();
-        if (focusedOnce && cur != null && isDescendant(cur, content)) return;
-        View target = findByKey(content, lastFocusKey);
-        if (target == null && favRow.items.getChildCount() > 0) target = favRow.items.getChildAt(0);
-        if (target != null) {
-            focusedOnce = true;
-            final View t = target;
-            t.post(t::requestFocus);
-        }
+    void renderApps() {
+        appsShown = appsKey();
+        List<Card> f = new ArrayList<>(), all = new ArrayList<>();
+        if (rowOn("apps")) for (App a : favs()) f.add(cards.app(a, 286, 161, "app:"));
+        if (rowOn("all")) for (App a : visibleApps()) all.add(cards.app(a, 226, 127, "all:"));
+        fill("apps", f, "", false);
+        fill("all", all, "", false);
     }
 
-    View findByKey(ViewGroup g, String key) {
-        if (key == null) return null;
-        for (int i = 0; i < g.getChildCount(); i++) {
-            View c = g.getChildAt(i);
-            if (key.equals(c.getTag(R_KEY))) return c;
-            if (c instanceof ViewGroup) {
-                View f = findByKey((ViewGroup) c, key);
-                if (f != null) return f;
-            }
+    Boolean guardWas;   // o serviço da tela inicial estava ligado quando as opções foram montadas?
+    void renderOpts() {
+        guardWas = guardOn();
+        List<Card> l = new ArrayList<>();
+        l.add(cards.button("gear", "Ajustes", "o:aj", () -> new Ajustes(this).main()));
+        if (!guardWas) l.add(cards.button("home", "Ativar como tela inicial", "o:gu", this::showGuardHelp));
+        l.add(cards.button("bolt", "Liberar memória", "o:me", this::freeMemory));
+        l.add(cards.button("tv", "Tela da Amazon", "o:am", () -> {
+            HomeGuard.allowAmazonHome(this);
+            open(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(HomeGuard.AMAZON_HOME));
+        }));
+        l.add(cards.button("grid", "Configurações do Fire TV", "o:co", () -> open(new Intent(Settings.ACTION_SETTINGS))));
+        fill("opts", l, "RAM livre: " + freeMb() + " MB", false);
+    }
+
+    boolean installed(String pkg) { for (App a : apps) if (a.pkg.equals(pkg)) return true; return false; }
+
+    void launch(App a) {
+        prefs.edit().putInt("c_" + a.pkg, prefs.getInt("c_" + a.pkg, 0) + 1).apply();
+        open(new Intent(Intent.ACTION_MAIN).addCategory(a.category).setComponent(new ComponentName(a.pkg, a.cls))
+                .addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+    }
+    void open(Intent i) {
+        try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (Exception e) { say("Não foi possível abrir."); }
+    }
+
+    /**
+     * Abre o RTV e mostra o que procurar. O RTV não aceita links diretos nem comandos de outro app, então a
+     * busca em si fica com a pessoa. Sugere a parte principal do nome ("Duna: Parte Três" vira "Duna"),
+     * porque o RTV nomeia diferente às vezes ("Parte 3", "[L]", "4K").
+     */
+    static String rtvHint(Data.Title t) {
+        String q = t.title.split(":|\\s[–-]\\s|\\(")[0].trim();
+        return "No RTV: " + ("tv".equals(t.type) ? "Séries" : "Filmes") + ", depois Buscar, e digite \"" + (q.length() < 2 ? t.title : q) + "\"";
+    }
+    void openInRtv(Data.Title t) {
+        final String msg = rtvHint(t);
+        closeAll();
+        for (App a : apps) if (a.pkg.equals(RTV)) { launch(a); break; }
+        Toast.makeText(getApplicationContext(), msg, Toast.LENGTH_LONG).show();   // aparece por cima do RTV
+        ui.postDelayed(() -> Toast.makeText(getApplicationContext(), msg, Toast.LENGTH_LONG).show(), 3600);
+    }
+
+    static String norm(String s) {
+        return Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("[^a-z0-9]", "").replace("plus", "").replace("amazon", "");
+    }
+    /** Liga o nome do streaming (TMDB) a um app instalado, ex.: "Amazon Prime Video" -> Prime Video. */
+    App appFor(Data.Provider p) {
+        for (String n : new String[]{p.name, p.via}) {
+            String np = norm(n);
+            if (np.length() < 3) continue;
+            for (App a : apps) { String na = norm(a.label); if (na.length() >= 3 && (na.contains(np) || np.contains(na))) return a; }
         }
         return null;
     }
 
-    static final int R_KEY = 0x7f0f0001;
-
-    View appCard(final App a, int w, int h, boolean isPinned) {
-        final FrameLayout t = new FrameLayout(this);
-        GradientDrawable bg = cardBg();
-        t.setBackground(bg);
-        t.setPadding(px(4), px(4), px(4), px(4));
-        String key = "app:" + a.pkg + ":" + w;
-        t.setTag(R_KEY, key);
-        focusFx(t, bg, key);
-
-        if (a.banner) {
-            ImageView iv = new ImageView(this);
-            iv.setImageDrawable(a.img);
-            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            t.addView(iv, new FrameLayout.LayoutParams(-1, -1));
-        } else {
-            LinearLayout box = new LinearLayout(this);
-            box.setOrientation(LinearLayout.VERTICAL);
-            box.setGravity(Gravity.CENTER);
-            ImageView iv = new ImageView(this);
-            iv.setImageDrawable(a.img);
-            box.addView(iv, new LinearLayout.LayoutParams(px(h * 0.46f), px(h * 0.46f)));
-            TextView l = text(14, TEXT, false);
-            l.setText(a.label);
-            l.setSingleLine(true);
-            l.setEllipsize(TextUtils.TruncateAt.END);
-            l.setGravity(Gravity.CENTER);
-            l.setPadding(px(8), px(8), px(8), 0);
-            box.addView(l, new LinearLayout.LayoutParams(-1, -2));
-            t.addView(box, new FrameLayout.LayoutParams(-1, -1));
-        }
-        if (isPinned) {
-            TextView star = text(13, ACCENT, true);
-            star.setText("★");
-            FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-            sp.setMargins(0, px(5), px(8), 0);
-            t.addView(star, sp);
-        }
-        t.setOnClickListener(v -> launch(a));
-        t.setOnLongClickListener(v -> { appMenu(a); return true; });
-        t.setOnKeyListener((v, code, ev) -> {
-            if (code == KeyEvent.KEYCODE_MENU && ev.getAction() == KeyEvent.ACTION_UP) { appMenu(a); return true; }
-            return false;
-        });
-        return t;
-    }
-
-    void launch(App a) {
-        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(a.category)
-                .setComponent(new ComponentName(a.pkg, a.cls))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        prefs.edit().putInt("c_" + a.pkg, prefs.getInt("c_" + a.pkg, 0) + 1).apply();
-        open(i);
-    }
-
-    void open(Intent i) {
-        try {
-            startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (Exception e) {
-            Toast.makeText(this, "Não foi possível abrir", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    void appMenu(final App a) {
-        final boolean isPinned = set("pinned").contains(a.pkg);
-        String[] opts = {
-                isPinned ? "Tirar de \"Seus apps\"" : "Fixar em \"Seus apps\"",
-                "Ocultar da tela inicial",
-                "Informações do app",
-                "Desinstalar"
-        };
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-                .setTitle(a.label)
-                .setItems(opts, (d, w) -> {
-                    switch (w) {
-                        case 0: toggle("pinned", a.pkg); renderApps(); break;
-                        case 1: toggle("hidden", a.pkg); lastFocusKey = null; renderApps(); break;
-                        case 2: open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:" + a.pkg))); break;
-                        case 3: open(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + a.pkg))); break;
-                    }
-                })
-                .show();
-    }
-
-    void showHidden() {
-        final Set<String> hidden = set("hidden");
-        final List<App> list = new ArrayList<>();
-        for (App a : apps) if (hidden.contains(a.pkg)) list.add(a);
-        if (list.isEmpty()) {
-            Toast.makeText(this, "Nenhum app oculto", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        String[] names = new String[list.size()];
-        for (int i = 0; i < names.length; i++) names[i] = "Mostrar: " + list.get(i).label;
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-                .setTitle("Apps ocultos")
-                .setItems(names, (d, w) -> { toggle("hidden", list.get(w).pkg); renderApps(); })
-                .show();
-    }
-
-    Set<String> set(String key) {
-        return new HashSet<>(prefs.getStringSet(key, Collections.<String>emptySet()));
-    }
-
-    void toggle(String key, String pkg) {
-        Set<String> s = set(key);
-        if (!s.remove(pkg)) s.add(pkg);
-        prefs.edit().putStringSet(key, s).apply();
-    }
-
     // ================================================================ dados: cache + atualização
-
-    boolean on(String what) { return prefs.getBoolean("show_" + what, true); }
-
-    /** Mostra na hora o que já está salvo no aparelho; depois atualiza pela internet. */
-    void loadCached() {
-        io.execute(() -> {
-            try { String s = store.read("weather"); if (s != null) { Data.Weather w = Data.parseWeather(s); ui.post(() -> showWeather(w)); } } catch (Exception ignored) { }
-            try { String s = store.read("news"); if (s != null) { List<String> n = Data.parseNews(s); ui.post(() -> { news = n; showNews(0); }); } } catch (Exception ignored) { }
-            try { String s = store.read("football"); if (s != null) { List<Data.Match> m = Data.parseFootball(s); ui.post(() -> { matches = m; renderFootball(); }); } } catch (Exception ignored) { }
-            try { String s = store.read("nba"); if (s != null) { List<Data.Match> m = Data.parseNba(s); ui.post(() -> { nba = m; renderNba(); }); } } catch (Exception ignored) { }
-            try { String s = store.read("trending"); if (s != null) { List<Data.Title> t = Data.parseTitles(s, "movie"); ui.post(() -> { trending = t; renderMovies(); }); } } catch (Exception ignored) { }
-            try { String s = store.read("cinema"); if (s != null) { List<Data.Title> t = Data.parseTitles(s, "movie"); ui.post(() -> { cinema = t; renderMovies(); }); } } catch (Exception ignored) { }
-            ui.post(this::applyVisibility);
-        });
-    }
-
-    void refresh(boolean force) {
-        if (on("weather") && (force || store.age("weather") > WEATHER_TTL)) {
-            job("weather", () -> {
-                Data.Weather w = Data.parseWeather(Data.fetchWeather(store, prefs.getString("city", "")));
-                ui.post(() -> showWeather(w));
-            });
-        }
-        if (on("news") && (force || store.age("news") > NEWS_TTL)) {
-            job("news", () -> {
-                List<String> n = Data.parseNews(Data.fetchNews(store));
-                ui.post(() -> { news = n; showNews(0); });
-            });
-        }
-        long footTtl = Data.anyLiveOrSoon(matches) ? FOOT_TTL_LIVE : FOOT_TTL_IDLE;
-        if (on("football") && (force || store.age("football") > footTtl)) {
-            job("football", () -> {
-                List<Data.Match> m = Data.parseFootball(Data.fetchFootball(store));
-                ui.post(() -> { matches = m; renderFootball(); });
-            });
-        }
-        long nbaTtl = Data.anyLiveOrSoon(nba) ? FOOT_TTL_LIVE : FOOT_TTL_IDLE;
-        if (on("nba") && (force || store.age("nba") > nbaTtl)) {
-            job("nba", () -> {
-                List<Data.Match> m = Data.parseNba(Data.fetchNba(store));
-                ui.post(() -> { nba = m; renderNba(); });
-            });
-        }
-        if (on("movies")) {
-            if (force || store.age("trending") > TMDB_TTL) job("trending", () -> {
-                List<Data.Title> t = Data.parseTitles(Data.fetchTrending(store), "movie");
-                ui.post(() -> { trending = t; renderMovies(); });
-            });
-            if (force || store.age("cinema") > TMDB_TTL) job("cinema", () -> {
-                List<Data.Title> t = Data.parseTitles(Data.fetchCinema(store), "movie");
-                ui.post(() -> { cinema = t; renderMovies(); });
-            });
-        }
-    }
 
     interface Job { void run() throws Exception; }
 
@@ -901,620 +1317,83 @@ public class MainActivity extends Activity {
         });
     }
 
-    void applyVisibility() {
-        weatherBox.setVisibility(on("weather") && wTemp.length() > 0 ? View.VISIBLE : View.GONE);
-        newsBar.setVisibility(on("news") && !news.isEmpty() ? View.VISIBLE : View.GONE);
-        renderFootball();
-        renderNba();
-        renderMovies();
-    }
-
-    // ================================================================ blocos
-
-    /** Desenho do clima gerado por tools/icones_clima.py (res/drawable/w_*.xml). */
-    Drawable weatherIcon(String name) {
-        int id = getResources().getIdentifier(name, "drawable", getPackageName());
-        return id == 0 ? null : getResources().getDrawable(id, getTheme());
-    }
-
-    void showWeather(Data.Weather w) {
-        wIcon.setImageDrawable(weatherIcon(Data.iconName(w.code, w.isDay)));
-        wTemp.setText(w.temp + "°");
-        wCity.setText(w.city + " · " + Data.describe(w.code));
-        wInfo.setText("Sensação " + w.feels + "° · Umidade " + w.humidity + "%");
-        weatherDays.removeAllViews();
-        for (int i = 0; i < Math.min(4, w.days.size()); i++) {
-            Data.Day d = w.days.get(i);
-            LinearLayout c = new LinearLayout(this);
-            c.setOrientation(LinearLayout.VERTICAL);
-            c.setGravity(Gravity.CENTER_HORIZONTAL);
-            c.setPadding(px(10), 0, px(10), 0);
-            TextView dn = text(12, MUTED, true);
-            dn.setText(d.dow);
-            ImageView di = new ImageView(this);
-            di.setImageDrawable(weatherIcon(Data.iconName(d.code, true)));
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(28), px(28));
-            ilp.topMargin = px(4);
-            ilp.bottomMargin = px(4);
-            di.setLayoutParams(ilp);
-            TextView dt = text(13, TEXT, false);
-            dt.setText(d.max + "° " + d.min + "°");
-            TextView dr = text(11, ACCENT, false);
-            dr.setText(d.rain > 0 ? " " + d.rain + "%" : " ");
-            if (d.rain > 0) {
-                Drawable drop = weatherIcon("w_drop");
-                if (drop != null) { drop.setBounds(0, 0, px(11), px(11)); dr.setCompoundDrawables(drop, null, null, null); }
-            }
-            c.addView(dn);
-            c.addView(di);
-            c.addView(dt);
-            c.addView(dr);
-            weatherDays.addView(c);
-        }
-        weatherBox.setVisibility(on("weather") ? View.VISIBLE : View.GONE);
-    }
-
-    void showNews(int i) {
-        if (!on("news") || news.isEmpty()) {
-            newsBar.setVisibility(View.GONE);
-            return;
-        }
-        newsBar.setVisibility(View.VISIBLE);
-        newsIndex = Math.floorMod(i, news.size());
-        final String s = news.get(newsIndex);
-        newsText.animate().alpha(0f).setDuration(180).withEndAction(() -> {
-            newsText.setText(s);
-            newsText.animate().alpha(1f).setDuration(220).start();
-        }).start();
-    }
-
-    void renderMovies() {
-        boolean show = on("movies");
-        fillTitles(trendRow, show ? trending : Collections.<Data.Title>emptyList(), false);
-        fillTitles(cinemaRow, show ? cinema : Collections.<Data.Title>emptyList(), true);
-        if (heroIndex < 0 || !show) showHero(0);
-    }
-
-    void fillTitles(Row r, List<Data.Title> list, boolean inCinema) {
-        String keep = focusedKey(r.items);
-        r.items.removeAllViews();
-        for (Data.Title t : list) r.items.addView(posterCard(t, inCinema));
-        r.show(!list.isEmpty());
-        refocus(keep, r.items);
-    }
-
-    View posterCard(final Data.Title t, final boolean inCinema) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        FrameLayout frame = new FrameLayout(this);
-        GradientDrawable bg = cardBg();
-        frame.setBackground(bg);
-        frame.setPadding(px(3), px(3), px(3), px(3));
-        ImageView iv = new ImageView(this);
-        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        iv.setClipToOutline(true);
-        frame.addView(iv, new FrameLayout.LayoutParams(-1, -1));
-        Img.load(iv, Data.IMG + "w342" + t.poster, px(128), px(192), false);
-        if (t.rating > 0) {
-            TextView r = text(12, TEXT, true);
-            r.setText(String.format(ptBR, "★ %.1f", t.rating));
-            r.setPadding(px(6), px(2), px(6), px(2));
-            GradientDrawable rb = new GradientDrawable();
-            rb.setColor(0xCC0B0F17);
-            rb.setCornerRadius(px(6));
-            r.setBackground(rb);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
-            lp.setMargins(px(7), px(7), 0, 0);
-            frame.addView(r, lp);
-        }
-        card.addView(frame, new LinearLayout.LayoutParams(px(128), px(192)));
-        TextView name = text(13, MUTED, false);
-        name.setText(t.title);
-        name.setSingleLine(true);
-        name.setEllipsize(TextUtils.TruncateAt.END);
-        name.setPadding(px(2), px(8), 0, 0);
-        card.addView(name, new LinearLayout.LayoutParams(px(128), -2));
-
-        String key = (inCinema ? "cin:" : "trd:") + t.id;
-        card.setTag(R_KEY, key);
-        card.setFocusable(true);
-        card.setClickable(true);
-        card.setOnFocusChangeListener((x, has) -> {
-            bg.setColor(has ? TILE_FOCUS : TILE);
-            bg.setStroke(has ? px(3) : 0, ACCENT);
-            frame.animate().scaleX(has ? 1.07f : 1f).scaleY(has ? 1.07f : 1f).setDuration(110).start();
-            card.setTranslationZ(has ? px(6) : 0);
-            name.setTextColor(has ? TEXT : MUTED);
-            if (has) lastFocusKey = key;
-        });
-        card.setOnClickListener(v -> showTitle(t, inCinema));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(128), -2);
-        lp.rightMargin = px(18);
-        card.setLayoutParams(lp);
-        return card;
-    }
-
-    void showHero(int i) {
-        List<Data.Title> pool = new ArrayList<>();
-        for (Data.Title t : trending) if (t.backdrop != null) pool.add(t);
-        if (!on("movies") || pool.isEmpty()) {
-            heroIndex = -1;
-            heroCurrent = null;
-            backdrop.setImageDrawable(null);
-            heroTag.setText("");
-            heroTitle.setText(on("movies") ? "Filmes e séries em alta" : "Boa sessão!");
-            heroMeta.setText("");
-            heroOverview.setText(on("movies")
-                    ? "Carregando os destaques da semana e os lançamentos nos cinemas..."
-                    : "");
-            heroWhere.setText("");
-            return;
-        }
-        int total = Math.min(8, pool.size());
-        heroIndex = Math.floorMod(i, total);
-        final Data.Title t = pool.get(heroIndex);
-        heroCurrent = t;
-        backdrop.animate().alpha(0f).setDuration(250).withEndAction(() ->
-                Img.load(backdrop, Data.IMG + "w1280" + t.backdrop, px(1280), px(500), false)).start();
-        heroTag.setText("EM ALTA NA SEMANA");
-        heroTitle.setText(t.title);
-        heroMeta.setText(meta(t));
-        heroOverview.setText(t.overview.isEmpty() ? "Sem sinopse em português." : t.overview);
-        heroWhere.setText("");
-        withProviders(t, list -> {
-            if (heroIndex >= 0 && pool.size() > heroIndex && pool.get(heroIndex) == t)
-                heroWhere.setText(list.isEmpty() ? "" : "Onde assistir: " + TextUtils.join(", ", names(list)));
-        });
-    }
-
-    static List<String> names(List<Data.Provider> list) {
-        List<String> n = new ArrayList<>();
-        for (Data.Provider p : list) n.add(p.name);
-        return n;
-    }
-
-    String genres(Data.Title t) {
-        List<String> g = new ArrayList<>();
-        for (int id : t.genres) {
-            String n = Data.genreName(id);
-            if (n != null && g.size() < 3) g.add(n);
-        }
-        return TextUtils.join(", ", g);
-    }
-
-    String meta(Data.Title t) {
-        StringBuilder sb = new StringBuilder();
-        if (t.rating > 0) sb.append(String.format(ptBR, "★ %.1f", t.rating));
-        if (!t.year.isEmpty()) sb.append(sb.length() > 0 ? "  ·  " : "").append(t.year);
-        sb.append(sb.length() > 0 ? "  ·  " : "").append("tv".equals(t.type) ? "Série" : "Filme");
-        return sb.toString();
-    }
-
-    interface ListCallback { void done(List<Data.Provider> list); }
-
-    void withProviders(final Data.Title t, final ListCallback cb) {
-        final String k = t.type + t.id;
-        List<Data.Provider> cached = providerCache.get(k);
-        if (cached != null) { cb.done(cached); return; }
+    /** Mostra na hora o que já está salvo no aparelho; depois atualiza pela internet. */
+    void loadCached() {
         io.execute(() -> {
-            List<Data.Provider> list = Data.providers(t);
-            providerCache.put(k, list);
-            ui.post(() -> cb.done(list));
+            Sports.fromCache(store);
+            JSONObject w = null;
+            List<Data.Title> t = new ArrayList<>(), c = new ArrayList<>();
+            List<Data.News> n = new ArrayList<>();
+            try { w = new JSONObject(store.read("weather2")); } catch (Exception ignored) { }
+            try { t = Data.parseTitles(store.read("trending"), "movie"); } catch (Exception ignored) { }
+            try { c = Data.parseTitles(store.read("cinema"), "movie"); } catch (Exception ignored) { }
+            try { n = Data.readNews(store.read("news2")); } catch (Exception ignored) { }
+            final List<Sports.Match> b = Sports.merge(14, 48, Sports.read(store.read("nba2")));
+            final JSONObject fw = w;
+            final List<Data.Title> ft = t, fc = c;
+            final List<Data.News> fn = n;
+            ui.post(() -> {
+                if (weather == null) weather = fw;
+                if (trending.isEmpty()) trending = ft;
+                if (cinema.isEmpty()) cinema = fc;
+                if (news.isEmpty()) news = fn;
+                if (nba.isEmpty()) nba = b;
+                renderWeather();
+                renderMovies();
+                renderNews();
+                setFootball();
+                if (resumed) refresh(false);   // agora sabe se há jogo ao vivo e não fica com o placar antigo
+            });
         });
     }
 
-    // ------------------------------------------------------------ tela de detalhes (com arte)
-
-    FrameLayout detail;
-    ImageView dBack, dPoster;
-    TextView dTag, dTitle, dMeta, dOverview, dWhere, dHint;
-    LinearLayout dProviders, dButtons;
-    Data.Title dCurrent;
-
-    View buildDetail() {
-        detail = new FrameLayout(this);
-        detail.setBackgroundColor(BG_TOP);
-        detail.setVisibility(View.GONE);
-        detail.setClickable(true);
-        detail.setElevation(px(30));   // por cima da faixa de notícias
-
-        dBack = new ImageView(this);
-        dBack.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        detail.addView(dBack, new FrameLayout.LayoutParams(-1, -1));
-        View s1 = new View(this);
-        s1.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xF70B0F17, 0xE00B0F17, 0x880B0F17, 0x220B0F17}));
-        detail.addView(s1, new FrameLayout.LayoutParams(-1, -1));
-        View s2 = new View(this);
-        s2.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x000B0F17, 0x000B0F17, 0xEE0B0F17}));
-        detail.addView(s2, new FrameLayout.LayoutParams(-1, -1));
-
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(px(72), px(40), px(72), px(40));
-        row.setClipChildren(false);
-
-        FrameLayout pf = new FrameLayout(this);
-        GradientDrawable pbg = new GradientDrawable();
-        pbg.setColor(TILE);
-        pbg.setCornerRadius(px(14));
-        pf.setBackground(pbg);
-        pf.setClipToOutline(true);
-        pf.setElevation(px(18));
-        dPoster = new ImageView(this);
-        dPoster.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        pf.addView(dPoster, new FrameLayout.LayoutParams(-1, -1));
-        row.addView(pf, new LinearLayout.LayoutParams(px(250), px(375)));
-
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(px(50), 0, 0, 0);
-        col.setClipChildren(false);
-        dTag = text(14, ACCENT, true);
-        dTag.setLetterSpacing(0.14f);
-        dTitle = text(44, TEXT, true);
-        dTitle.setMaxLines(2);
-        dTitle.setEllipsize(TextUtils.TruncateAt.END);
-        dTitle.setPadding(0, px(10), 0, px(12));
-        dMeta = text(17, 0xFFC9D1DC, false);
-        dOverview = text(18, 0xFFE3E7EE, false);
-        dOverview.setMaxLines(6);
-        dOverview.setEllipsize(TextUtils.TruncateAt.END);
-        dOverview.setLineSpacing(px(5), 1f);
-        dOverview.setPadding(0, px(18), 0, px(20));
-        dWhere = text(13, MUTED, true);
-        dWhere.setLetterSpacing(0.12f);
-        dProviders = new LinearLayout(this);
-        dProviders.setOrientation(LinearLayout.HORIZONTAL);
-        dProviders.setGravity(Gravity.CENTER_VERTICAL);
-        dProviders.setPadding(0, px(10), 0, 0);
-        dButtons = new LinearLayout(this);
-        dButtons.setOrientation(LinearLayout.HORIZONTAL);
-        dButtons.setPadding(0, px(28), 0, 0);
-        dButtons.setClipChildren(false);
-        dHint = text(14, MUTED, false);
-        dHint.setPadding(px(2), px(14), 0, 0);
-        col.addView(dTag);
-        col.addView(dTitle, new LinearLayout.LayoutParams(px(760), -2));
-        col.addView(dMeta);
-        col.addView(dOverview, new LinearLayout.LayoutParams(px(720), -2));
-        col.addView(dWhere);
-        col.addView(dProviders);
-        col.addView(dButtons);
-        col.addView(dHint);
-        row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-        detail.addView(row, new FrameLayout.LayoutParams(-1, -1));
-        return detail;
+    boolean due(String key, String file, long ttl, boolean force) {
+        Long at = tried.get(key);
+        long now = System.currentTimeMillis();
+        if (!force && (store.age(file) < ttl || (at != null && now - at < 110_000L))) return false;
+        tried.put(key, now);
+        return true;
     }
 
-    boolean detailOpen() { return detail.getVisibility() == View.VISIBLE; }
-
-    /** Tela de detalhes do filme/série, com a arte de fundo, pôster e botões. */
-    void showTitle(final Data.Title t, final boolean inCinema) {
-        dCurrent = t;
-        String bg = t.backdrop != null ? Data.IMG + "w1280" + t.backdrop : Data.IMG + "w780" + t.poster;
-        Img.load(dBack, bg, px(1280), px(720), false);
-        Img.load(dPoster, Data.IMG + "w500" + t.poster, px(250), px(375), false);
-        dTag.setText(inCinema ? "NOS CINEMAS" : "EM ALTA NA SEMANA");
-        dTitle.setText(t.title);
-        String g = genres(t);
-        dMeta.setText(meta(t) + (g.isEmpty() ? "" : "  ·  " + g));
-        dOverview.setText(t.overview.isEmpty() ? "Sem sinopse em português." : t.overview);
-        dWhere.setText("ONDE ASSISTIR");
-        dProviders.removeAllViews();
-        TextView loading = text(15, MUTED, false);
-        loading.setText("Procurando…");
-        dProviders.addView(loading);
-        detailButtons(t, Collections.<Data.Provider>emptyList());
-
-        content.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
-        detail.setAlpha(0f);
-        detail.setVisibility(View.VISIBLE);
-        detail.animate().alpha(1f).setDuration(220).start();
-        if (dButtons.getChildCount() > 0) dButtons.getChildAt(0).requestFocus();
-
-        withProviders(t, list -> {
-            if (dCurrent != t || !detailOpen()) return;
-            dProviders.removeAllViews();
-            if (list.isEmpty()) {
-                TextView none = text(15, 0xFFC9D1DC, false);
-                none.setText(inCinema ? "Em cartaz nos cinemas" : "Não está em streaming por assinatura no Brasil");
-                dProviders.addView(none);
-            } else {
-                for (Data.Provider p : list) dProviders.addView(providerChip(p));
-            }
-            int focused = -1;
-            for (int i = 0; i < dButtons.getChildCount(); i++) if (dButtons.getChildAt(i).hasFocus()) focused = i;
-            detailButtons(t, list);
-            int idx = Math.max(0, Math.min(focused, dButtons.getChildCount() - 1));
-            if (dButtons.getChildCount() > 0) dButtons.getChildAt(idx).requestFocus();
+    void refresh(final boolean force) {
+        if (on("weather") && due("weather", "weather2", 30 * MIN, force)) loadWeather();
+        if (moviesOn()) {
+            if (due("trending", "trending", 6 * HOUR, force)) job("trending", () -> {
+                final List<Data.Title> t = Data.parseTitles(Data.fetchTrending(store), "movie");
+                ui.post(() -> { trending = t; renderMovies(); });
+            });
+            if (due("cinema", "cinema", 6 * HOUR, force)) job("cinema", () -> {
+                final List<Data.Title> t = Data.parseTitles(Data.fetchCinema(store), "movie");
+                ui.post(() -> { cinema = t; renderMovies(); });
+            });
+        }
+        if (rowOn("foot") && due("football", "footNow", Sports.liveOrSoon(football) ? 2 * MIN : 15 * MIN, force)) job("football", () -> {
+            Sports.loadFootball(store);
+            ui.post(this::setFootball);
+            if (force || store.age("footDays") > 3 * HOUR) { Sports.loadFootDays(store); ui.post(this::setFootball); }
+            if (Sports.loadNext(store)) ui.post(this::setFootball);
+        });
+        if (rowOn("nba") && due("nba", "nba2", Sports.liveOrSoon(nba) ? 2 * MIN : 15 * MIN, force)) job("nba", () -> {
+            final List<Sports.Match> m = Sports.loadNba(store);
+            ui.post(() -> { nba = m; watchMine(m); renderSports(); });
+        });
+        if (rowOn("news") && due("news", "news2", 20 * MIN, force)) loadNews();
+    }
+    void loadWeather() { loadWeather(null); }
+    void loadWeather(final Runnable failed) {
+        job(failed == null ? "weather" : "city", () -> {
+            try {
+                final JSONObject w = new JSONObject(Data.fetchWeather(store, pref("city", "")));
+                ui.post(() -> { weather = w; renderWeather(); renderNow(); });
+            } catch (Exception e) { if (failed != null) ui.post(failed); }
         });
     }
-
-    View providerChip(Data.Provider p) {
-        LinearLayout chip = new LinearLayout(this);
-        chip.setOrientation(LinearLayout.HORIZONTAL);
-        chip.setGravity(Gravity.CENTER_VERTICAL);
-        chip.setPadding(px(6), px(6), px(14), px(6));
-        GradientDrawable cb = new GradientDrawable();
-        cb.setColor(0x552A3850);
-        cb.setCornerRadius(px(22));
-        chip.setBackground(cb);
-        ImageView logo = new ImageView(this);
-        logo.setClipToOutline(true);
-        GradientDrawable lb = new GradientDrawable();
-        lb.setCornerRadius(px(8));
-        logo.setBackground(lb);
-        Img.load(logo, p.logo, px(30), px(30), false);
-        chip.addView(logo, new LinearLayout.LayoutParams(px(30), px(30)));
-        TextView n = text(15, TEXT, false);
-        n.setText(p.name);
-        n.setPadding(px(10), 0, 0, 0);
-        chip.addView(n);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.rightMargin = px(10);
-        chip.setLayoutParams(lp);
-        return chip;
-    }
-
-    void detailButtons(final Data.Title t, List<Data.Provider> providers) {
-        dButtons.removeAllViews();
-        boolean hasRtv = installed(RTV);
-        if (hasRtv) dButtons.addView(detailButton("▶  Abrir no RTV", v -> openInRtv(t)));
-        List<App> targets = matchApps(names(providers));
-        for (int i = 0; i < Math.min(2, targets.size()); i++) {
-            final App a = targets.get(i);
-            dButtons.addView(detailButton((hasRtv || i > 0 ? "" : "▶  ") + "Abrir no " + a.label, v -> {
-                closeDetail();
-                launch(a);
-            }));
-        }
-        dButtons.addView(detailButton("Voltar", v -> closeDetail()));
-        dHint.setText(hasRtv ? "No RTV: " + ("tv".equals(t.type) ? "Séries" : "Filmes") + " › Buscar… › \""
-                + rtvQuery(t) + "\"" : "");
-    }
-
-    TextView detailButton(String label, View.OnClickListener click) {
-        final TextView b = text(17, TEXT, true);
-        b.setText(label);
-        b.setPadding(px(26), px(14), px(26), px(14));
-        b.setFocusable(true);
-        b.setClickable(true);
-        b.setOnClickListener(click);
-        final GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(px(12));
-        bg.setColor(0x40FFFFFF);
-        b.setBackground(bg);
-        b.setOnFocusChangeListener((v, has) -> {
-            bg.setColor(has ? ACCENT : 0x40FFFFFF);
-            b.setTextColor(has ? 0xFF0B0F17 : TEXT);
-            v.animate().scaleX(has ? 1.06f : 1f).scaleY(has ? 1.06f : 1f).setDuration(110).start();
+    void loadNews() {
+        job("news", () -> {
+            final List<Data.News> n = Data.fetchNews(store, pref("newsSec", ""));
+            ui.post(() -> { news = n; renderNews(); renderNow(); });
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.rightMargin = px(14);
-        b.setLayoutParams(lp);
-        return b;
     }
-
-    void closeDetail() {
-        if (!detailOpen()) return;
-        dCurrent = null;
-        detail.animate().alpha(0f).setDuration(180).withEndAction(() -> {
-            detail.setVisibility(View.GONE);
-            dBack.setImageDrawable(null);
-            dPoster.setImageDrawable(null);
-        }).start();
-        content.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        View back = findByKey(content, lastFocusKey);
-        if (back != null) back.requestFocus();
-    }
-
-    boolean installed(String pkg) {
-        try { getPackageManager().getApplicationInfo(pkg, 0); return true; }
-        catch (PackageManager.NameNotFoundException e) { return false; }
-    }
-
-    static final String RTV = "com.meuiptv.app";
-
-    /**
-     * Abre o RTV e mostra o que procurar. O RTV não aceita links diretos nem comandos de
-     * outro app (só controle/toque de verdade), então a busca em si fica com a pessoa.
-     * Sugere a parte principal do nome ("Duna: Parte Três" -> "Duna"), porque o RTV
-     * nomeia diferente às vezes ("Parte 3", "[L]", "4K").
-     */
-    static String rtvQuery(Data.Title t) {
-        String q = t.title.split(":|\\s[–-]\\s|\\(")[0].trim();   // mantém "Homem-Aranha" inteiro
-        return q.length() < 2 ? t.title : q;
-    }
-
-    void openInRtv(Data.Title t) {
-        String q = rtvQuery(t);
-        String where = "tv".equals(t.type) ? "Séries" : "Filmes";
-        closeDetail();
-        Intent launch = getPackageManager().getLeanbackLaunchIntentForPackage(RTV);
-        if (launch == null) launch = getPackageManager().getLaunchIntentForPackage(RTV);
-        if (launch == null) return;
-        prefs.edit().putInt("c_" + RTV, prefs.getInt("c_" + RTV, 0) + 1).apply();
-        open(launch);
-        final String msg = "No RTV: " + where + " › Buscar… › digite \"" + q + "\"";
-        Toast.makeText(getApplicationContext(), msg, Toast.LENGTH_LONG).show();
-        ui.postDelayed(() -> Toast.makeText(getApplicationContext(), msg, Toast.LENGTH_LONG).show(), 3600);
-    }
-
-    static String norm(String s) {
-        String n = Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
-        return n.replaceAll("[^a-z0-9]", "").replace("plus", "").replace("amazon", "");
-    }
-
-    /** Liga o nome do streaming (TMDB) a um app instalado, ex.: "Amazon Prime Video" -> Prime Video. */
-    List<App> matchApps(List<String> providers) {
-        List<App> out = new ArrayList<>();
-        for (String p : providers) {
-            String np = norm(p);
-            if (np.length() < 3) continue;
-            for (App a : apps) {
-                String na = norm(a.label);
-                if (na.length() < 3 || out.contains(a)) continue;
-                if (na.contains(np) || np.contains(na)) { out.add(a); break; }
-            }
-        }
-        return out;
-    }
-
-    // ------------------------------------------------------------ futebol
-
-    void renderFootball() {
-        String keep = focusedKey(footRow.items);
-        footRow.items.removeAllViews();
-        if (on("football")) for (Data.Match m : matches) footRow.items.addView(matchCard(m));
-        footRow.show(on("football") && !matches.isEmpty());
-        refocus(keep, footRow.items);
-    }
-
-    View matchCard(final Data.Match m) {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(px(14), px(10), px(14), px(10));
-        GradientDrawable bg = cardBg();
-        c.setBackground(bg);
-        String key = "foot:" + m.home + m.away + m.time;
-        c.setTag(R_KEY, key);
-        focusFx(c, bg, key);
-
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        TextView lg = text(11, MUTED, true);
-        lg.setText(m.league.toUpperCase(ptBR));
-        lg.setSingleLine(true);
-        lg.setEllipsize(TextUtils.TruncateAt.END);
-        top.addView(lg, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView st = text(11, MUTED, true);
-        if ("in".equals(m.state)) {
-            st.setText("● AO VIVO " + m.clock);
-            st.setTextColor(LIVE);
-        } else if ("post".equals(m.state)) {
-            st.setText("ENCERRADO");
-        } else {
-            st.setText(when(m.time));
-            st.setTextColor(ACCENT);
-        }
-        top.addView(st);
-        c.addView(top);
-
-        boolean showScore = !"pre".equals(m.state);
-        c.addView(teamLine(m.home, m.homeLogo, showScore ? m.homeScore : ""));
-        c.addView(teamLine(m.away, m.awayLogo, showScore ? m.awayScore : ""));
-        c.setOnClickListener(v -> Toast.makeText(this,
-                m.home + " x " + m.away + " · " + m.league, Toast.LENGTH_SHORT).show());
-        c.setLayoutParams(rowLp(260, 108));
-        return c;
-    }
-
-    // ------------------------------------------------------------ NBA
-
-    void renderNba() {
-        String keep = focusedKey(nbaRow.items);
-        nbaRow.items.removeAllViews();
-        if (on("nba")) for (Data.Match m : nba) nbaRow.items.addView(nbaCard(m));
-        nbaRow.show(on("nba") && !nba.isEmpty());
-        refocus(keep, nbaRow.items);
-    }
-
-    /** Card de jogo da NBA: visitante em cima (padrão americano), campanha do time e placar. */
-    View nbaCard(final Data.Match m) {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(px(14), px(10), px(14), px(10));
-        GradientDrawable bg = cardBg();
-        c.setBackground(bg);
-        String key = "nba:" + m.away + m.home + m.time;
-        c.setTag(R_KEY, key);
-        focusFx(c, bg, key);
-
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        TextView lg = text(11, MUTED, true);
-        lg.setText("🏀 NBA");
-        top.addView(lg, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView st = text(11, MUTED, true);
-        if ("in".equals(m.state)) {
-            st.setText("● " + Data.nbaClock(m));
-            st.setTextColor(LIVE);
-        } else if ("post".equals(m.state)) {
-            st.setText("FINAL");
-        } else {
-            st.setText(when(m.time));
-            st.setTextColor(ACCENT);
-        }
-        top.addView(st);
-        c.addView(top);
-
-        boolean pre = "pre".equals(m.state), post = "post".equals(m.state);
-        int as = parse(m.awayScore), hs = parse(m.homeScore);
-        c.addView(teamLine(m.away, m.awayLogo, pre ? "" : m.awayScore, m.awayRecord, post && as < hs));
-        c.addView(teamLine(m.home, m.homeLogo, pre ? "" : m.homeScore, m.homeRecord, post && hs < as));
-        c.setOnClickListener(v -> Toast.makeText(this, m.away + " @ " + m.home
-                + ("in".equals(m.state) ? " · " + Data.nbaClock(m) : ""), Toast.LENGTH_SHORT).show());
-        c.setLayoutParams(rowLp(280, 108));
-        return c;
-    }
-
-    static int parse(String s) {
-        try { return Integer.parseInt(s); } catch (Exception e) { return 0; }
-    }
-
-    View teamLine(String name, String logo, String score, String record, boolean loser) {
-        LinearLayout l = (LinearLayout) teamLine(name, logo, score);
-        TextView n = (TextView) l.getChildAt(1);
-        if (record != null && !record.isEmpty()) {
-            TextView r = text(12, MUTED, false);
-            r.setText(record);
-            r.setPadding(0, 0, px(10), 0);
-            l.addView(r, 2);
-        }
-        if (loser) {
-            n.setTextColor(MUTED);
-            ((TextView) l.getChildAt(l.getChildCount() - 1)).setTextColor(MUTED);
-        }
-        return l;
-    }
-
-    View teamLine(String name, String logo, String score) {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.HORIZONTAL);
-        l.setGravity(Gravity.CENTER_VERTICAL);
-        l.setPadding(0, px(8), 0, 0);
-        ImageView iv = new ImageView(this);
-        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        Img.load(iv, logo, px(24), px(24), true);
-        l.addView(iv, new LinearLayout.LayoutParams(px(24), px(24)));
-        TextView n = text(15, TEXT, false);
-        n.setText(name);
-        n.setSingleLine(true);
-        n.setEllipsize(TextUtils.TruncateAt.END);
-        n.setPadding(px(10), 0, px(8), 0);
-        l.addView(n, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView s = text(18, TEXT, true);
-        s.setText(score);
-        l.addView(s);
-        return l;
-    }
-
-    String when(long t) {
-        Calendar now = Calendar.getInstance(), c = Calendar.getInstance();
-        c.setTimeInMillis(t);
-        String hour = new SimpleDateFormat("HH:mm", ptBR).format(new Date(t));
-        int days = c.get(Calendar.DAY_OF_YEAR) - now.get(Calendar.DAY_OF_YEAR)
-                + 365 * (c.get(Calendar.YEAR) - now.get(Calendar.YEAR));
-        if (days == 0) return "HOJE " + hour;
-        if (days == 1) return "AMANHÃ " + hour;
-        String dow = new SimpleDateFormat("EEE dd/MM", ptBR).format(new Date(t)).replace(".", "");
-        return dow.toUpperCase(ptBR) + " " + hour;
-    }
-
-    // ================================================================ ajustes
 
     // ================================================================ tela inicial (HomeGuard)
 
@@ -1537,14 +1416,9 @@ public class MainActivity extends Activity {
         return false;
     }
 
-    void updateGuardPill() {
-        if (guardBtn != null) guardBtn.setVisibility(guardOn() ? View.GONE : View.VISIBLE);
-    }
-
     /** Na primeira vez (e a cada abertura, até a pessoa dizer "não mostrar mais"), explica como ativar. */
     final Runnable askGuard = () -> {
-        if (guardAsked || guardOn() || prefs.getBoolean("guard_never", false) || isFinishing()) return;
-        if (detailOpen()) return;
+        if (guardAsked || guardOn() || prefs.getBoolean("guard_never", false) || isFinishing() || !overs.isEmpty()) return;
         guardAsked = true;
         showGuardHelp();
     };
@@ -1552,14 +1426,11 @@ public class MainActivity extends Activity {
     void showGuardHelp() {
         if (guardDlg != null && guardDlg.isShowing()) return;
         if (guardOn()) {
-            Toast.makeText(this, "Já está ativo: o botão Home abre o Lisinho Fire.", Toast.LENGTH_LONG).show();
-            updateGuardPill();
+            say("Já está ativo: o botão Home abre o Lisinho Fire.");
+            renderOpts();
             return;
         }
-        TextView msg = text(15, TEXT, false);
-        msg.setLineSpacing(px(4), 1f);
-        msg.setPadding(px(28), px(14), px(28), px(6));
-        msg.setText("O Fire TV não deixa trocar a tela inicial direto. Para o botão Home abrir o Lisinho Fire, "
+        TextView msg = k.text("O Fire TV não deixa trocar a tela inicial direto. Para o botão Home abrir o Lisinho Fire, "
                 + "ligue o serviço \"Lisinho Fire - tela inicial\" na acessibilidade (é só uma vez):\n\n"
                 + "1.  Aperte \"Abrir acessibilidade\" abaixo\n"
                 + "2.  Escolha \"Lisinho Fire - tela inicial\"\n"
@@ -1567,7 +1438,9 @@ public class MainActivity extends Activity {
                 + "Se ele não aparecer na lista, ative pelo computador com o script instalar.ps1 do projeto "
                 + "(github.com/littlerogger/lisinho-tv) ou com o comando ADB:\n"
                 + "adb shell settings put secure enabled_accessibility_services " + GUARD + "\n"
-                + "adb shell settings put secure accessibility_enabled 1");
+                + "adb shell settings put secure accessibility_enabled 1", 24, Kit.TEXT, k.b5);
+        msg.setLineSpacing(0, 1.15f);
+        msg.setPadding(k.px(42), k.px(20), k.px(42), k.px(10));
         ScrollView sv = new ScrollView(this);
         sv.addView(msg);
         guardDlg = new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
@@ -1576,25 +1449,17 @@ public class MainActivity extends Activity {
                 .setPositiveButton("Abrir acessibilidade", (d, w) -> openAccessibility())
                 .setNegativeButton("Agora não", null)
                 .setNeutralButton("Não mostrar mais", (d, w) -> {
-                    prefs.edit().putBoolean("guard_never", true).apply();
-                    Toast.makeText(this, "Dá para ativar depois em Opções, no fim da tela.", Toast.LENGTH_LONG).show();
+                    set("guard_never", true);
+                    say("Dá para ativar depois em Opções, no fim da tela.", 6000);
                 })
                 .show();
     }
 
     void openAccessibility() {
-        Intent[] tries = {
-                new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
-                new Intent(Settings.ACTION_SETTINGS)
-        };
-        for (Intent i : tries) {
-            try {
-                startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                return;
-            } catch (Exception ignored) { }
+        for (Intent i : new Intent[]{new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), new Intent(Settings.ACTION_SETTINGS)}) {
+            try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; } catch (Exception ignored) { }
         }
-        Toast.makeText(this, "Não deu para abrir as configurações. Use o script instalar.ps1 no PC.",
-                Toast.LENGTH_LONG).show();
+        say("Não deu para abrir as configurações. Use o script instalar.ps1 no computador.", 6000);
     }
 
     // ================================================================ atualização pelo GitHub
@@ -1605,7 +1470,7 @@ public class MainActivity extends Activity {
     void checkUpdate(final boolean manual) {
         if (!inflight.add("update")) return;
         prefs.edit().putLong("upd_check", System.currentTimeMillis()).apply();
-        if (manual) Toast.makeText(this, "Procurando atualização…", Toast.LENGTH_SHORT).show();
+        if (manual) say("Procurando atualização…");
         io.execute(() -> {
             try {
                 final Updater.Release r = Updater.latest();
@@ -1613,14 +1478,14 @@ public class MainActivity extends Activity {
                 ui.post(() -> {
                     boolean newer = r != null && Updater.compare(r.version, cur) > 0;
                     if (!newer) {
-                        if (manual) Toast.makeText(this, "Você já tem a versão mais nova (" + cur + ").", Toast.LENGTH_LONG).show();
+                        if (manual) say("Você já tem a versão mais nova (" + cur + ").");
                         return;
                     }
-                    if (!manual && r.version.equals(prefs.getString("upd_skip", ""))) return;
+                    if (!manual && r.version.equals(pref("upd_skip", ""))) return;
                     offerUpdate(r, cur);
                 });
             } catch (Exception e) {
-                if (manual) ui.post(() -> Toast.makeText(this, "Não deu para procurar agora. Confira a internet.", Toast.LENGTH_LONG).show());
+                if (manual) ui.post(() -> say("Não deu para procurar agora. Confira a internet."));
             } finally {
                 inflight.remove("update");
             }
@@ -1628,8 +1493,8 @@ public class MainActivity extends Activity {
     }
 
     void offerUpdate(final Updater.Release r, String cur) {
-        if (updDlg != null && updDlg.isShowing()) return;
-        if (isFinishing()) return;
+        if ((updDlg != null && updDlg.isShowing()) || isFinishing()) return;
+        closeAmbient();
         String notes = r.notes.replaceAll("[*#`>]", "").trim();
         if (notes.length() > 500) notes = notes.substring(0, 500) + "…";
         updDlg = new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
@@ -1638,102 +1503,35 @@ public class MainActivity extends Activity {
                         + (notes.isEmpty() ? "" : "\n\n" + notes)
                         + "\n\nAo atualizar, o Fire TV pede uma confirmação: escolha Instalar.")
                 .setPositiveButton("Atualizar agora", (d, w) -> {
-                    Toast.makeText(this, "Baixando a versão " + r.version + "…", Toast.LENGTH_LONG).show();
+                    say("Baixando a versão " + r.version + "…", 8000);
                     io.execute(() -> {
                         try { Updater.install(getApplicationContext(), r); }
-                        catch (Exception e) {
-                            ui.post(() -> Toast.makeText(this, "Não deu para baixar a atualização.", Toast.LENGTH_LONG).show());
-                        }
+                        catch (Exception e) { ui.post(() -> say("Não deu para baixar a atualização.")); }
                     });
                 })
                 .setNegativeButton("Depois", null)
-                .setNeutralButton("Pular esta versão", (d, w) -> prefs.edit().putString("upd_skip", r.version).apply())
+                .setNeutralButton("Pular esta versão", (d, w) -> set("upd_skip", r.version))
                 .show();
-    }
-
-    void showSettings() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(px(28), px(16), px(28), px(4));
-
-        TextView h2 = text(14, MUTED, false);
-        h2.setText("Cidade do clima (deixe vazio para detectar pela internet)");
-        box.addView(h2);
-        final EditText city = new EditText(this);
-        city.setSingleLine(true);
-        city.setHint("Ex.: Campinas");
-        city.setText(prefs.getString("city", ""));
-        box.addView(city);
-
-        final CheckBox cW = check("Clima", "weather"), cM = check("Filmes e séries", "movies"),
-                cF = check("Futebol", "football"), cB = check("NBA", "nba"), cN = check("Notícias do g1", "news");
-        LinearLayout checks = new LinearLayout(this);
-        checks.setOrientation(LinearLayout.HORIZONTAL);
-        checks.setPadding(0, px(14), 0, 0);
-        checks.addView(cW);
-        checks.addView(cM);
-        checks.addView(cF);
-        checks.addView(cB);
-        checks.addView(cN);
-        box.addView(checks);
-
-        ScrollView sv = new ScrollView(this);
-        sv.addView(box);
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-                .setTitle("Ajustes do Lisinho Fire")
-                .setView(sv)
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Salvar", (d, w) -> {
-                    prefs.edit()
-                            .putBoolean("show_weather", cW.isChecked()).putBoolean("show_movies", cM.isChecked())
-                            .putBoolean("show_football", cF.isChecked()).putBoolean("show_news", cN.isChecked())
-                            .putBoolean("show_nba", cB.isChecked())
-                            .apply();
-                    applySettings(city.getText().toString().trim());
-                })
-                .show();
-    }
-
-    /** Salva a cidade e recarrega o que mudou. */
-    void applySettings(String newCity) {
-        boolean cityChanged = !newCity.equals(prefs.getString("city", ""));
-        prefs.edit().putString("city", newCity).remove("tmdb_key").apply();
-        if (cityChanged) store.delete("weather");
-        applyVisibility();
-        showHero(0);
-        refresh(cityChanged);
-    }
-
-    CheckBox check(String label, String what) {
-        CheckBox c = new CheckBox(this);
-        c.setText(label);
-        c.setChecked(on(what));
-        c.setPadding(0, 0, px(18), 0);
-        return c;
     }
 
     // ================================================================ memória
 
     long freeMb() {
-        ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-        am.getMemoryInfo(mi);
+        ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(mi);
         return mi.availMem / (1024 * 1024);
     }
 
     void freeMemory() {
         final long before = freeMb();
         final ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
-        for (ApplicationInfo ai : getPackageManager().getInstalledApplications(0)) {
-            if (ai.packageName.equals(getPackageName())) continue;
-            am.killBackgroundProcesses(ai.packageName);
-        }
+        for (ApplicationInfo ai : getPackageManager().getInstalledApplications(0))
+            if (!ai.packageName.equals(getPackageName())) am.killBackgroundProcesses(ai.packageName);
         System.gc();
         ui.postDelayed(() -> {
             long now = freeMb();
-            ram.setText("RAM livre " + now + " MB");
-            Toast.makeText(this, "Memória liberada: +" + Math.max(0, now - before) + " MB (livre: " + now + " MB)",
-                    Toast.LENGTH_SHORT).show();
+            R.get("opts").sub("RAM livre: " + now + " MB", false);
+            say("Memória liberada: " + Math.max(0, now - before) + " MB (livre: " + now + " MB)");
         }, 900);
     }
 }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- gerado por tools/icones_clima.py — não editar à mão -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0z"
+          android:fillColor="#00000000"
+          android:strokeColor="#FFFFFF"
+          android:strokeWidth="2"
+          android:strokeLineCap="round"
+          android:strokeLineJoin="round" />
+    <path android:pathData="M12 7.6l4 2.9-1.5 4.7h-5L8 10.5zM12 7.6V3.2M16 10.5l4.3-1.4M14.5 15.2l2.7 3.8M9.5 15.2l-2.7 3.8M8 10.5L3.7 9.1"
+          android:fillColor="#00000000"
+          android:strokeColor="#FFFFFF"
+          android:strokeWidth="1.6"
+          android:strokeLineCap="round"
+          android:strokeLineJoin="round" />
+</vector>

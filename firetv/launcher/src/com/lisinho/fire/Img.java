@@ -22,10 +22,11 @@ final class Img {
     private Img() { }
 
     private static final ExecutorService POOL = Executors.newFixedThreadPool(3);
+    private static final ExecutorService NOW = Executors.newFixedThreadPool(2);   // o que está em foco não espera a fila das fileiras
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final long DISK_LIMIT = 80L * 1024 * 1024;
     private static final LruCache<String, Bitmap> MEM =
-            new LruCache<String, Bitmap>((int) (Runtime.getRuntime().maxMemory() / 6)) {
+            new LruCache<String, Bitmap>((int) Math.min(24L << 20, Runtime.getRuntime().maxMemory() / 6)) {
                 @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
             };
     private static File dir;
@@ -37,7 +38,8 @@ final class Img {
     }
 
     /** Carrega a imagem em iv, reduzida para ~w x h px. alpha=false usa RGB_565 (metade da memória). */
-    static void load(final ImageView iv, final String url, final int w, final int h, final boolean alpha) {
+    static void load(ImageView iv, String url, int w, int h, boolean alpha) { load(iv, url, w, h, alpha, false); }
+    static void load(final ImageView iv, final String url, final int w, final int h, final boolean alpha, boolean now) {
         iv.setTag(url);
         if (url == null || url.isEmpty()) {
             iv.setImageDrawable(null);
@@ -51,7 +53,7 @@ final class Img {
             return;
         }
         iv.setImageDrawable(null);
-        POOL.execute(() -> {
+        (now ? NOW : POOL).execute(() -> {
             Bitmap bm = decode(url, w, h, alpha);
             if (bm == null) return;
             MEM.put(key, bm);
@@ -64,31 +66,75 @@ final class Img {
         });
     }
 
+    interface Got { void done(Bitmap b); }
+
+    /** Só busca a imagem (para o fundo, que troca com transição). Se falhar, devolve null. */
+    static void get(final String url, final int w, final int h, final boolean alpha, final Got cb) {
+        final String key = url + "#" + w;
+        Bitmap cached = MEM.get(key);
+        if (cached != null) { cb.done(cached); return; }
+        NOW.execute(() -> {
+            Bitmap bm = decode(url, w, h, alpha);
+            if (bm != null) MEM.put(key, bm);
+            UI.post(() -> cb.done(bm));
+        });
+    }
+
+    /** Só deixa a imagem guardada no aparelho, para abrir na hora depois. Devolve false se não deu. */
+    static boolean keep(String url) {
+        try {
+            File f = new File(dir, md5(url));
+            if (f.length() == 0) download(url, f);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static void download(String url, File f) throws Exception {
+        byte[] data = Net.bytes(url, null);
+        File tmp = new File(dir, f.getName() + "." + Thread.currentThread().getId() + ".tmp");   // duas buscas da mesma imagem não se misturam
+        try (FileOutputStream out = new FileOutputStream(tmp)) { out.write(data); }
+        //noinspection ResultOfMethodCallIgnored
+        tmp.renameTo(f);
+    }
+
     private static Bitmap decode(String url, int w, int h, boolean alpha) {
         try {
             File f = new File(dir, md5(url));
-            if (!f.exists()) {
-                byte[] data = Net.bytes(url, null);
-                File tmp = new File(dir, f.getName() + ".tmp");
-                try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(data); }
-                //noinspection ResultOfMethodCallIgnored
-                tmp.renameTo(f);
-            } else {
+            BitmapFactory.Options o = f.exists() ? bounds(f) : null;
+            if (o != null) {
                 //noinspection ResultOfMethodCallIgnored
                 f.setLastModified(System.currentTimeMillis());
+            } else {   // não tem, ou ficou vazia porque a TV saiu da tomada: baixa de novo
+                download(url, f);
+                o = bounds(f);
+                if (o == null) return null;
             }
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(f.getPath(), o);
             int s = 1;
             while (o.outWidth / (s * 2) >= w && o.outHeight / (s * 2) >= h) s *= 2;
             BitmapFactory.Options d = new BitmapFactory.Options();
             d.inSampleSize = s;
             d.inPreferredConfig = alpha ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
-            return BitmapFactory.decodeFile(f.getPath(), d);
+            float fit = Math.max(w * (float) s / o.outWidth, h * (float) s / o.outHeight);
+            if (fit < .9f) {   // guarda no tamanho em que aparece: gasta até 3 vezes menos memória
+                d.inDensity = 10_000;
+                d.inTargetDensity = Math.max(1, Math.round(10_000 * fit));
+            }
+            Bitmap b = BitmapFactory.decodeFile(f.getPath(), d);
+            if (b != null) b.setDensity(Bitmap.DENSITY_NONE);
+            return b;
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** Tamanho da imagem guardada, ou null se o arquivo não abre. */
+    private static BitmapFactory.Options bounds(File f) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(f.getPath(), o);
+        return o.outWidth > 0 && o.outHeight > 0 ? o : null;
     }
 
     private static void trimDisk() {

@@ -180,6 +180,7 @@ public class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         lastKey = System.currentTimeMillis();
+        ticks = 0;   // volta de outro app já atualizando o que venceu
         ui.removeCallbacks(tick);
         ui.post(tick);
         restartHero();
@@ -1274,6 +1275,7 @@ public class MainActivity extends Activity {
                 renderMovies();
                 renderNews();
                 setFootball();
+                if (resumed) refresh(false);   // agora sabe se há jogo ao vivo e não fica com o placar antigo
             });
         });
     }

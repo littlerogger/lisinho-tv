@@ -81,19 +81,19 @@ final class Img {
     private static Bitmap decode(String url, int w, int h, boolean alpha) {
         try {
             File f = new File(dir, md5(url));
-            if (!f.exists()) {
-                byte[] data = Net.bytes(url, null);
-                File tmp = new File(dir, f.getName() + ".tmp");
-                try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(data); }
-                //noinspection ResultOfMethodCallIgnored
-                tmp.renameTo(f);
-            } else {
+            BitmapFactory.Options o = f.exists() ? bounds(f) : null;
+            if (o != null) {
                 //noinspection ResultOfMethodCallIgnored
                 f.setLastModified(System.currentTimeMillis());
+            } else {   // não tem, ou ficou vazia porque a TV saiu da tomada: baixa de novo
+                byte[] data = Net.bytes(url, null);
+                File tmp = new File(dir, f.getName() + ".tmp");
+                try (FileOutputStream out = new FileOutputStream(tmp)) { out.write(data); }
+                //noinspection ResultOfMethodCallIgnored
+                tmp.renameTo(f);
+                o = bounds(f);
+                if (o == null) return null;
             }
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(f.getPath(), o);
             int s = 1;
             while (o.outWidth / (s * 2) >= w && o.outHeight / (s * 2) >= h) s *= 2;
             BitmapFactory.Options d = new BitmapFactory.Options();
@@ -110,6 +110,14 @@ final class Img {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** Tamanho da imagem guardada, ou null se o arquivo não abre. */
+    private static BitmapFactory.Options bounds(File f) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(f.getPath(), o);
+        return o.outWidth > 0 && o.outHeight > 0 ? o : null;
     }
 
     private static void trimDisk() {

@@ -103,7 +103,7 @@ public class MainActivity extends Activity {
     final Map<String, Row> R = new LinkedHashMap<>();
     final List<Over> overs = new ArrayList<>();
     Ambient ambient;
-    boolean resumed;
+    volatile boolean resumed;
     long lastKey = System.currentTimeMillis();
 
     // foco
@@ -184,8 +184,10 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(tick);
         ui.post(tick);
         restartHero();
-        if (appsDirty) reloadApps(); else renderApps();
-        renderOpts();
+        if (appsDirty) reloadApps(); else renderAppsIfChanged();
+        if (guardWas == null || guardWas != guardOn()) renderOpts();
+        ui.removeCallbacks(warm);
+        ui.postDelayed(warm, 4000);
         ui.removeCallbacks(askGuard);
         ui.postDelayed(askGuard, 2500);
     }
@@ -196,6 +198,7 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(tick);
         ui.removeCallbacks(rotateHero);
         ui.removeCallbacks(askGuard);
+        ui.removeCallbacks(warm);
         closeAmbient();
     }
 
@@ -952,7 +955,57 @@ public class MainActivity extends Activity {
         fill("cine", b, "", false);
         renderMyList();
         showInfoSoon();
+        ui.removeCallbacks(warm);
+        if (resumed) ui.postDelayed(warm, 4000);
     }
+
+    // artes grandes baixadas antes, com calma: o pôster abre na hora já na primeira vez
+    boolean warming;
+    String warmed = "";
+    final Runnable warm = this::warmArt;
+    void warmArt() {
+        final List<Data.Title> l = new ArrayList<>();
+        if (rowOn("trend")) l.addAll(top10());
+        for (Data.Title t : heroPool()) if (!has(l, t)) l.add(t);
+        if (rowOn("cine")) for (Data.Title t : cinemaOnly()) if (!has(l, t)) l.add(t);
+        if (rowOn("list")) for (Data.Title t : myList.subList(0, Math.min(10, myList.size()))) if (!has(l, t)) l.add(t);
+        final List<String> logos = new ArrayList<>();   // escudos grandes que vão no fundo
+        for (List<Sports.Match> g : java.util.Arrays.asList(nba, football))
+            for (Sports.Match m : g.subList(0, Math.min(12, g.size()))) {
+                Sports.Sides s = Sports.sides(m);
+                for (Sports.Team t : new Sports.Team[]{s.a, s.b}) if (!t.logo.isEmpty()) logos.add(Sports.esp(t.logo, 400, 400));
+            }
+        StringBuilder b = new StringBuilder();
+        for (Data.Title t : l) b.append(t.key()).append(' ');
+        for (String u : logos) b.append(u.hashCode()).append(' ');
+        final String key = b.toString();
+        if (warming || key.isEmpty() || key.equals(warmed)) return;
+        warming = true;
+        Thread th = new Thread(() -> {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            boolean ok = true;
+            for (Data.Title t : l) {
+                if (!resumed) { ok = false; break; }   // em outro app: não disputa a internet com o vídeo
+                if (t.backdrop != null) ok &= Img.keep(Data.IMG + "w780" + t.backdrop);
+            }
+            for (String u : logos) {
+                if (!resumed) { ok = false; break; }
+                Img.keep(u);
+            }
+            for (Data.Title t : l) {
+                if (!resumed) { ok = false; break; }
+                ok &= Img.keep(Data.IMG + "w1280" + (t.backdrop != null ? t.backdrop : t.poster));
+                Data.Ficha f = Data.ficha(t);
+                if (f.failed) ok = false;
+                else if (f.logo != null) ok &= Img.keep(Data.IMG + "w500" + f.logo);
+            }
+            final boolean done = ok;
+            ui.post(() -> { warming = false; if (done) { warmed = key; ui.postDelayed(warm, 1000); } });   // se faltou algo, tenta de novo ao voltar
+        }, "artes");
+        th.setDaemon(true);
+        th.start();
+    }
+
     void renderMyList() {
         List<Card> l = new ArrayList<>();
         if (rowOn("list")) for (Data.Title t : myList) l.add(cards.poster(t, 0));
@@ -1173,7 +1226,19 @@ public class MainActivity extends Activity {
         renderApps();
     }
 
+    String appsShown;
+    /** Ordem e visibilidade do que está na tela: se nada mudou, voltar de um app não remonta as fileiras. */
+    String appsKey() {
+        StringBuilder s = new StringBuilder().append(rowOn("apps")).append(rowOn("all"));
+        for (App a : favs()) s.append(' ').append(a.pkg);
+        s.append('|');
+        for (App a : visibleApps()) s.append(' ').append(a.pkg);
+        return s.toString();
+    }
+    void renderAppsIfChanged() { if (!appsKey().equals(appsShown)) renderApps(); }
+
     void renderApps() {
+        appsShown = appsKey();
         List<Card> f = new ArrayList<>(), all = new ArrayList<>();
         if (rowOn("apps")) for (App a : favs()) f.add(cards.app(a, 286, 161, "app:"));
         if (rowOn("all")) for (App a : visibleApps()) all.add(cards.app(a, 226, 127, "all:"));
@@ -1181,10 +1246,12 @@ public class MainActivity extends Activity {
         fill("all", all, "", false);
     }
 
+    Boolean guardWas;   // o serviço da tela inicial estava ligado quando as opções foram montadas?
     void renderOpts() {
+        guardWas = guardOn();
         List<Card> l = new ArrayList<>();
         l.add(cards.button("gear", "Ajustes", "o:aj", () -> new Ajustes(this).main()));
-        if (!guardOn()) l.add(cards.button("home", "Ativar como tela inicial", "o:gu", this::showGuardHelp));
+        if (!guardWas) l.add(cards.button("home", "Ativar como tela inicial", "o:gu", this::showGuardHelp));
         l.add(cards.button("bolt", "Liberar memória", "o:me", this::freeMemory));
         l.add(cards.button("tv", "Tela da Amazon", "o:am", () -> {
             HomeGuard.allowAmazonHome(this);

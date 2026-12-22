@@ -174,7 +174,7 @@ final class Cards {
         c.onMark = () -> {
             if (wide.getChildCount() == 0) {   // a cena só é baixada quando o pôster recebe o foco
                 ImageView sc = k.at(wide, k.image(ImageView.ScaleType.CENTER_CROP), 0, 0, 571, 321);
-                Img.load(sc, Data.IMG + "w780" + t.backdrop, k.px(571), k.px(321), false);
+                Img.load(sc, Data.IMG + "w780" + t.backdrop, k.px(571), k.px(321), false, true);
                 wide.addView(k.fill(new Kit.Grad(270, new int[]{0xD9000000, 0}, new float[]{0, .6f})), new FrameLayout.LayoutParams(-1, -1));
                 LinearLayout tx = k.vbox();
                 k.add(tx, Kit.lines(k.text(t.title, 46, Kit.TEXT, k.c7), 2), 0);

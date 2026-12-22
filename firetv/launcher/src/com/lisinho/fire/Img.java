@@ -22,6 +22,7 @@ final class Img {
     private Img() { }
 
     private static final ExecutorService POOL = Executors.newFixedThreadPool(3);
+    private static final ExecutorService NOW = Executors.newFixedThreadPool(2);   // o que está em foco não espera a fila das fileiras
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final long DISK_LIMIT = 80L * 1024 * 1024;
     private static final LruCache<String, Bitmap> MEM =
@@ -37,7 +38,8 @@ final class Img {
     }
 
     /** Carrega a imagem em iv, reduzida para ~w x h px. alpha=false usa RGB_565 (metade da memória). */
-    static void load(final ImageView iv, final String url, final int w, final int h, final boolean alpha) {
+    static void load(ImageView iv, String url, int w, int h, boolean alpha) { load(iv, url, w, h, alpha, false); }
+    static void load(final ImageView iv, final String url, final int w, final int h, final boolean alpha, boolean now) {
         iv.setTag(url);
         if (url == null || url.isEmpty()) {
             iv.setImageDrawable(null);
@@ -51,7 +53,7 @@ final class Img {
             return;
         }
         iv.setImageDrawable(null);
-        POOL.execute(() -> {
+        (now ? NOW : POOL).execute(() -> {
             Bitmap bm = decode(url, w, h, alpha);
             if (bm == null) return;
             MEM.put(key, bm);
@@ -71,11 +73,30 @@ final class Img {
         final String key = url + "#" + w;
         Bitmap cached = MEM.get(key);
         if (cached != null) { cb.done(cached); return; }
-        POOL.execute(() -> {
+        NOW.execute(() -> {
             Bitmap bm = decode(url, w, h, alpha);
             if (bm != null) MEM.put(key, bm);
             UI.post(() -> cb.done(bm));
         });
+    }
+
+    /** Só deixa a imagem guardada no aparelho, para abrir na hora depois. Devolve false se não deu. */
+    static boolean keep(String url) {
+        try {
+            File f = new File(dir, md5(url));
+            if (f.length() == 0) download(url, f);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static void download(String url, File f) throws Exception {
+        byte[] data = Net.bytes(url, null);
+        File tmp = new File(dir, f.getName() + "." + Thread.currentThread().getId() + ".tmp");   // duas buscas da mesma imagem não se misturam
+        try (FileOutputStream out = new FileOutputStream(tmp)) { out.write(data); }
+        //noinspection ResultOfMethodCallIgnored
+        tmp.renameTo(f);
     }
 
     private static Bitmap decode(String url, int w, int h, boolean alpha) {
@@ -86,11 +107,7 @@ final class Img {
                 //noinspection ResultOfMethodCallIgnored
                 f.setLastModified(System.currentTimeMillis());
             } else {   // não tem, ou ficou vazia porque a TV saiu da tomada: baixa de novo
-                byte[] data = Net.bytes(url, null);
-                File tmp = new File(dir, f.getName() + ".tmp");
-                try (FileOutputStream out = new FileOutputStream(tmp)) { out.write(data); }
-                //noinspection ResultOfMethodCallIgnored
-                tmp.renameTo(f);
+                download(url, f);
                 o = bounds(f);
                 if (o == null) return null;
             }

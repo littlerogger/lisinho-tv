@@ -935,7 +935,7 @@ function parseNews(xml) {
     var e = items[i], t = tx(e, 'title').replace(/\s*;?\s*V[IÍ]DEO$/i, ''), link = tx(e, 'link');
     if (!t || !link || boringNews(t)) continue;
     var m = e.getElementsByTagName('media:content')[0], d = Date.parse(tx(e, 'pubDate'));
-    out.push({ t: t, s: tx(e, 'atom:subtitle'), link: link, img: m ? m.getAttribute('url') : '', d: d || 0, p: newsPlace(link) });
+    out.push({ t: t, s: tx(e, 'atom:subtitle').replace(/^[a-z0-9]+(-[a-z0-9]+){3,}\s+/, ''), link: link, img: m ? m.getAttribute('url') : '', d: d || 0, p: newsPlace(link) });
   }
   // com foto primeiro: é o que dá cara para a fileira
   return out.filter(function (n) { return n.img; }).concat(out.filter(function (n) { return !n.img; }));
@@ -1628,6 +1628,36 @@ function renderMovies() {
   fill('cine', rowOn('cine') ? cinemaOnly().map(function (t) { return posterCard(t, 0); }) : []);
   renderMyList();
   showInfoSoon();
+  warmSoon();
+}
+
+/* artes grandes baixadas antes, uma de cada vez: o pôster abre na hora já na primeira vez */
+var warmTimer, warmRun = 0, warmed = {};
+function warmSoon() { clearTimeout(warmTimer); warmTimer = setTimeout(warmArt, 4000); }
+function warmArt() {
+  var run = ++warmRun, l = [], urls = [];
+  [rowOn('trend') ? top10() : [], rowOn('cine') ? cinemaOnly() : [], rowOn('list') ? myList.slice(0, 10) : []].forEach(function (g) {
+    g.forEach(function (t) { if (!l.some(function (x) { return tkey(x) === tkey(t); })) l.push(t); });
+  });
+  l.forEach(function (t) { if (t.backdrop) urls.push(IMG + 'w780' + t.backdrop); });
+  [nba, football].forEach(function (g) {   // escudos grandes que vão no fundo
+    g.slice(0, 12).forEach(function (m) { var s = sides(m); [s.a, s.b].forEach(function (t) { if (t.logo) urls.push(esp(t.logo, 400)); }); });
+  });
+  l.forEach(function (t) { urls.push(IMG + 'w1280' + (t.backdrop || t.poster), t); });
+  function next() {
+    if (run !== warmRun || document.hidden || !urls.length) return;   // em outro app: não disputa a internet com o vídeo
+    var u = urls.shift();
+    if (typeof u !== 'string') {   // depois da arte, a ficha e o logo oficial
+      ficha(u).then(function (f) { if (f.logo) urls.unshift(IMG + 'w500' + f.logo.path); next(); });
+      return;
+    }
+    if (warmed[u]) return next();
+    var i = new Image();
+    i.onload = function () { warmed[u] = 1; next(); };
+    i.onerror = next;
+    i.src = u;
+  }
+  next();
 }
 function renderMyList() { fill('list', rowOn('list') ? myList.map(function (t) { return posterCard(t, 0); }) : []); }
 
@@ -2208,6 +2238,7 @@ function init() {
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { closeAmbient(); return; }
     lastKey = Date.now();
+    warmSoon();
     refreshAll(false);   // ao voltar para o app (ex.: depois de fechar o RTV), atualiza o que estiver vencido
     checkUpdate();
   });

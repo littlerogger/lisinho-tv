@@ -417,7 +417,7 @@ final class Data {
                 else if (n == null) continue;
                 else if ("title".equals(tag)) n.t = p.nextText().trim().replaceAll("(?i)\\s*;?\\s*V[IÍ]DEO$", "");
                 else if ("link".equals(tag)) n.link = p.nextText().trim();
-                else if ("subtitle".equals(tag) || "atom:subtitle".equals(tag)) n.s = p.nextText().trim();
+                else if ("subtitle".equals(tag) || "atom:subtitle".equals(tag)) n.s = p.nextText().trim().replaceFirst("^[a-z0-9]+(-[a-z0-9]+){3,}\\s+", "");   // o g1 às vezes deixa o endereço da matéria no começo
                 else if ("pubDate".equals(tag)) { try { n.d = rfc.parse(p.nextText().trim()).getTime(); } catch (java.text.ParseException ignored) { } }
                 else if (("content".equals(tag) || "media:content".equals(tag)) && n.img.isEmpty() && p.getAttributeValue(null, "url") != null) n.img = p.getAttributeValue(null, "url");
             } else if (ev == XmlPullParser.END_TAG && "item".equals(tag) && n != null) {

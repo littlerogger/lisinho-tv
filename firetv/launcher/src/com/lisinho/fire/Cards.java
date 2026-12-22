@@ -44,12 +44,16 @@ final class Cards {
         Card c = button("play", label, key, act);
         try {
             ImageView iv = k.image(ImageView.ScaleType.CENTER_CROP);
-            iv.setImageDrawable(a.getPackageManager().getApplicationIcon(pkg));
+            Drawable d = a.getPackageManager().getApplicationIcon(pkg);
+            iv.setImageDrawable(d);
+            // ícone largo (Prime Video): o quadrado cortaria o nome, então o espaço acompanha o formato
+            int w = d.getIntrinsicWidth(), h = d.getIntrinsicHeight();
+            float wide = w > h && h > 0 ? Math.min(2f, w / (float) h) : 1f;
             iv.setBackground(k.round(Kit.TILE, 10));
             iv.setClipToOutline(true);
             LinearLayout b = (LinearLayout) c.getChildAt(0);
             b.removeViewAt(0);
-            b.addView(iv, 0, new LinearLayout.LayoutParams(k.px(46), k.px(46)));
+            b.addView(iv, 0, new LinearLayout.LayoutParams(k.px(Math.round(46 * wide)), k.px(46)));
             b.setPadding(k.px(14), 0, k.px(30), 0);
         } catch (Exception ignored) { /* sem ícone: fica o triângulo */ }
         return c;
